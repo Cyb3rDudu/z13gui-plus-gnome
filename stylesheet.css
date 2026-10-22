@@ -100,6 +100,43 @@
     font-size: 10pt;
 }
 
+/* Status pill + context strip */
+.z13-status {
+    padding: 4px 0 8px 0;
+}
+
+.z13-pill {
+    font-size: 9pt;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 99px;
+    background-color: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.z13-pill.z13-warn {
+    background-color: #e5a50a;
+    color: #000;
+}
+
+.z13-pill.z13-danger {
+    background-color: #e01b24;
+    color: #fff;
+}
+
+.z13-context {
+    font-size: 9pt;
+    color: rgba(255, 255, 255, 0.6);
+}
+
+/* Fan safety warning */
+.z13-warning {
+    font-size: 9pt;
+    font-weight: 700;
+    color: #e5a50a;
+    padding: 2px 0;
+}
+
 /* Offline warning */
 .z13-offline {
     color: #f66151;

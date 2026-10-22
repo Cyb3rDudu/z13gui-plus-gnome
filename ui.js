@@ -37,6 +37,20 @@ const FAN_CURVES = {
     turbo: '30:76,45:128,55:178,65:216,75:242,80:255,85:255,90:255',
 };
 
+// Mode-dependent lighting sub-sections, mirroring modeVisMap {color1, color2, speed}.
+const MODE_VIS = {
+    static: { color1: true, color2: false, speed: false },
+    breathe: { color1: true, color2: true, speed: true },
+    cycle: { color1: false, color2: false, speed: true },
+    rainbow: { color1: false, color2: false, speed: true },
+    strobe: { color1: true, color2: false, speed: true },
+    off: { color1: false, color2: false, speed: false },
+};
+
+// Thermal status thresholds (overview.go): WARM at 85 °C, HOT at 95 °C.
+const THERMAL_WARN_C = 85;
+const THERMAL_HOT_C = 95;
+
 const TELEM_ROWS = [
     ['cpu_temp', 'CPU', ' °C'],
     ['gpu_temp', 'GPU', ' °C'],
@@ -143,7 +157,15 @@ class Z13Indicator extends PanelMenu.Button {
                 else
                     send('fancurve', { Set: FAN_CURVES[v] });
             });
-        content.add_child(this._fanGroup.actor);
+        const fanCol = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
+        fanCol.add_child(this._fanGroup.actor);
+        this._fanSafety = new St.Label({
+            text: '',
+            style_class: 'z13-warning',
+        });
+        this._fanSafety.hide();
+        fanCol.add_child(this._fanSafety);
+        content.add_child(fanCol);
 
         // ── TDP ──
         this._tdpSection = sectionTitle('TDP');
@@ -173,7 +195,8 @@ class Z13Indicator extends PanelMenu.Button {
             });
         this._lightBox.add_child(this._modeGroup.actor);
 
-        // Color preset swatches
+        // Color presets (color1; color2 only used by breathe — skipped in panel UI)
+        this._colorRow = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
         this._colorGroup = makeButtonGroup(
             COLOR_PRESETS.map(hex => ({
                 value: hex,
@@ -182,15 +205,18 @@ class Z13Indicator extends PanelMenu.Button {
             })),
             hex => apply({ color: hex }),
             'z13-group z13-colors');
-        this._lightBox.add_child(this._colorGroup.actor);
+        this._colorRow.add_child(this._colorGroup.actor);
+        this._lightBox.add_child(this._colorRow);
 
+        this._speedRow = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
         this._speedGroup = makeButtonGroup(
             SPEEDS.map(s => ({
                 value: s,
                 label: { slow: 'Langsam', normal: 'Normal', fast: 'Schnell' }[s],
             })),
             v => apply({ speed: v }));
-        this._lightBox.add_child(this._speedGroup.actor);
+        this._speedRow.add_child(this._speedGroup.actor);
+        this._lightBox.add_child(this._speedRow);
 
         this._brightnessGroup = makeButtonGroup(
             BRIGHTNESS.map(n => ({
@@ -214,6 +240,19 @@ class Z13Indicator extends PanelMenu.Button {
 
         // ── Telemetrie ──
         content.add_child(sectionTitle('Telemetrie'));
+
+        // Status pill + context strip (mirrors z13gui-plus overview hero)
+        const statusRow = new St.BoxLayout({ style_class: 'z13-row z13-status' });
+        this._statusPill = new St.Label({ text: 'NORMAL', style_class: 'z13-pill' });
+        this._statusContext = new St.Label({
+            text: '',
+            style_class: 'z13-context',
+            x_expand: true,
+        });
+        statusRow.add_child(this._statusPill);
+        statusRow.add_child(this._statusContext);
+        content.add_child(statusRow);
+
         this._telemBox = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
         this._telemLabels = new Map();
         for (const [key, name, unit] of TELEM_ROWS) {
@@ -278,6 +317,14 @@ class Z13Indicator extends PanelMenu.Button {
         this._fanSection.visible = hasFan;
         this._fanGroup.actor.visible = hasFan;
         if (hasFan && state.fan_curve) {
+            const locked = !!state.fan_safety_active;
+            this._fanSafety.text = locked
+                ? 'SICHERHEIT: hohe TDP-Kurve übersteuert die Lüfterwahl'
+                : '';
+            this._fanSafety.visible = locked;
+            for (const btn of this._fanGroup.actor.get_children())
+                btn.reactive = !locked;
+
             if (state.fan_curve_active) {
                 const pts = (state.fan_curve.points ?? [])
                     .map(p => `${p.temp}:${p.pwm}`).join(',');
@@ -300,7 +347,14 @@ class Z13Indicator extends PanelMenu.Button {
         this._lightBox.visible = hasLight;
         if (hasLight) {
             const lit = state.lighting ?? {};
-            this._modeGroup.setActive(lit.enabled ? lit.mode : 'off');
+            const activeMode = lit.enabled ? lit.mode : 'off';
+            this._modeGroup.setActive(activeMode);
+
+            // Mode-dependent sub-sections (z13gui-plus modeVisMap).
+            const vis = MODE_VIS[activeMode] ?? MODE_VIS.static;
+            this._colorRow.visible = vis.color1;
+            this._speedRow.visible = vis.speed;
+
             if (lit.color)
                 this._colorGroup.setActive(lit.color.toLowerCase());
             this._speedGroup.setActive(lit.speed);
@@ -314,6 +368,29 @@ class Z13Indicator extends PanelMenu.Button {
             this._battGroup.setActive(state.battery_limit || 100);
 
         const t = state.telemetry;
+
+        // Thermal status pill + context (z13gui-plus thresholds).
+        const maxTemp = Math.max(t?.cpu_temp ?? 0, t?.gpu_temp ?? 0);
+        let status = 'NORMAL', styleClass = 'z13-pill';
+        if (maxTemp >= THERMAL_HOT_C) {
+            status = 'HOT';
+            styleClass += ' z13-danger';
+        } else if (maxTemp >= THERMAL_WARN_C) {
+            status = 'WARM';
+            styleClass += ' z13-warn';
+        }
+        this._statusPill.text = maxTemp > 0 ? status : '–';
+        this._statusPill.style_class = styleClass;
+
+        const ctx = [];
+        if (state.profile)
+            ctx.push(state.profile.toUpperCase());
+        if (state.power_source)
+            ctx.push(state.power_source === 'ac' ? 'AC' : 'BATTERIE');
+        if (state.tdp_active && state.tdp?.pl1_spl > 0)
+            ctx.push(`PL1 ${state.tdp.pl1_spl}W`);
+        this._statusContext.text = ctx.join(' · ');
+
         for (const [key, { value, unit }] of this._telemLabels) {
             let v = t?.[key];
             if (key === 'cpu_temp' && v == null)
