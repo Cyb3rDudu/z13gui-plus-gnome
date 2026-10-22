@@ -324,15 +324,8 @@ class Z13Indicator extends PanelMenu.Button {
         }
         content.add_child(this._telemBox);
 
-        // Scrollable menu content.
-        const scroll = new St.ScrollView({
-            style_class: 'z13-scroll',
-            hscrollbar_policy: St.PolicyType.NEVER,
-            vscrollbar_policy: St.PolicyType.AUTOMATIC,
-            overlay_scrollbars: true,
-        });
-        scroll.add_child(content);
-        this.menu.box.add_child(scroll);
+        // Static menu content — no scrolling, the popup sizes itself.
+        this.menu.box.add_child(content);
 
         // Refresh whenever the menu opens.
         this.menu.connect('open-state-changed', (menu, open) => {

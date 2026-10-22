@@ -92,25 +92,24 @@ export function getState(onState) {
  * Subscribe to daemon events. Calls onEvent(eventName) per streamed event.
  * Returns a cancel() function. Reconnects automatically after drops.
  *
- * Uses a 1s is_readable() poll — GLib.io_add_watch is not usable for
- * Gio streams from GJS and read_nonblocking keeps the shell responsive.
+ * Fully event-driven: read_bytes_async/read_bytes_finish re-arm in a loop.
+ * (read_nonblocking is not introspectable in GJS and must not be used;
+ * sync read_bytes would block the shell main loop.)
  */
 export function subscribe(onEvent) {
     let cancelled = false;
-    let pollTimer = 0;
     let retryTimer = 0;
     let conn = null;
-    let inp = null;
     let lineBuf = '';
 
     const cleanup = () => {
-        if (pollTimer) { GLib.source_remove(pollTimer); pollTimer = 0; }
         try { conn?.close(null); } catch {}
         conn = null;
-        inp = null;
     };
 
     const scheduleReconnect = () => {
+        if (cancelled || retryTimer)
+            return;
         retryTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 5, () => {
             retryTimer = 0;
             start();
@@ -118,59 +117,74 @@ export function subscribe(onEvent) {
         });
     };
 
+    const handleLine = line => {
+        try {
+            const msg = JSON.parse(line);
+            if (msg.event)
+                onEvent(msg.event);
+        } catch {}
+    };
+
+    const readLoop = inp => {
+        if (cancelled)
+            return;
+        inp.read_bytes_async(65536, GLib.PRIORITY_DEFAULT, null, (src, res) => {
+            if (cancelled)
+                return;
+            try {
+                const bytes = src.read_bytes_finish(res);
+                if (bytes.length === 0) {
+                    // EOF — daemon went away.
+                    cleanup();
+                    scheduleReconnect();
+                    return;
+                }
+                lineBuf += bytesToString(bytes);
+                let nl;
+                while ((nl = lineBuf.indexOf('\n')) >= 0) {
+                    handleLine(lineBuf.slice(0, nl));
+                    lineBuf = lineBuf.slice(nl + 1);
+                }
+                readLoop(inp);
+            } catch (e) {
+                console.warn(`[z13ctl] subscribe read failed: ${e.message}`);
+                cleanup();
+                scheduleReconnect();
+            }
+        });
+    };
+
     const start = () => {
-        if (cancelled) return;
+        if (cancelled)
+            return;
         connect().then(c => {
-            if (cancelled) { c.close(null); return; }
+            if (cancelled) {
+                c.close(null);
+                return;
+            }
             conn = c;
-            inp = c.get_input_stream();
+            // The connect timeout would kill the long-lived event stream;
+            // clear it for the socket's lifetime.
+            try { c.get_socket().set_timeout(0); } catch {}
+            const inp = c.get_input_stream();
             c.get_output_stream().write_bytes(
                 toBytes(JSON.stringify({
                     cmd: 'subscribe',
                     events: ['state-changed', 'gui-toggle'],
                 }) + '\n'),
                 null);
-
-            // Handshake ack {"ok":true}
-            try {
-                const ack = inp.read_bytes(8192, null);
-                const parsed = JSON.parse(bytesToString(ack).split('\n')[0]);
-                if (!parsed.ok) console.warn(`[z13ctl] subscribe: ${parsed.error}`);
-            } catch {}
-
-            pollTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
-                if (cancelled) return GLib.SOURCE_REMOVE;
-                try {
-                    if (!inp.is_readable()) return GLib.SOURCE_CONTINUE;
-                    const b = inp.read_nonblocking(8192, null);
-                    if (b === null || b.length === 0) return GLib.SOURCE_CONTINUE;
-                    lineBuf += bytesToString(b);
-                    let nl;
-                    while ((nl = lineBuf.indexOf('\n')) >= 0) {
-                        const line = lineBuf.slice(0, nl);
-                        lineBuf = lineBuf.slice(nl + 1);
-                        try {
-                            const msg = JSON.parse(line);
-                            if (msg.event) onEvent(msg.event);
-                        } catch {}
-                    }
-                    return GLib.SOURCE_CONTINUE;
-                } catch {
-                    cleanup();
-                    scheduleReconnect();
-                    return GLib.SOURCE_REMOVE;
-                }
-            });
-        }).catch(() => {
-            if (!cancelled) scheduleReconnect();
-        });
+            readLoop(inp); // first line is the {"ok":true} ack; harmless to parse
+        }).catch(() => scheduleReconnect());
     };
 
     start();
 
     return () => {
         cancelled = true;
+        if (retryTimer) {
+            GLib.source_remove(retryTimer);
+            retryTimer = 0;
+        }
         cleanup();
-        if (retryTimer) { GLib.source_remove(retryTimer); retryTimer = 0; }
     };
 }

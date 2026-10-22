@@ -22,11 +22,17 @@ export default class Z13Extension extends Extension {
         this.refreshState();
 
         // Live updates: daemon pushes state-changed / gui-toggle events.
+        this._lastToggleAt = 0;
         this._subCancel = doSubscribe(event => {
             if (event === 'state-changed') {
                 this.refreshState();
             } else if (event === 'gui-toggle') {
-                // Armoury Crate button toggles our menu.
+                // Armoury Crate button toggles our menu; debounce duplicated
+                // hardware events (same as z13gui-plus).
+                const now = Date.now();
+                if (now - this._lastToggleAt < 250)
+                    return;
+                this._lastToggleAt = now;
                 this._indicator.menu.toggle();
             }
         });
