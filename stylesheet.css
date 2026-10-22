@@ -1,8 +1,14 @@
 /* z13ctl-plus extension styles
  * St CSS subset: no flexbox; spacing works on StBoxLayout. */
 
-.z13-panel StLabel {
+/* Panel: ROG logo + temperature */
+.z13-logo {
+    icon-size: 16px;
+}
+
+.z13-panel-label {
     font-weight: 700;
+    font-feature-settings: 'tnum';
 }
 
 /* Overall menu content */

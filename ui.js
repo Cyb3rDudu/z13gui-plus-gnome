@@ -13,6 +13,7 @@
 // Controls are shown only for capabilities the daemon reports.
 
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
@@ -115,11 +116,23 @@ class Z13Indicator extends PanelMenu.Button {
 
         this._ext = ext;
 
-        this._label = new St.Label({
-            text: 'Z13',
+        // ROG logo + temperature readout in the panel.
+        const iconFile = Gio.File.new_for_path(
+            `${ext.path}/assets/rog-${St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_LIGHT ? 'black' : 'white'}.png`);
+        this._logo = new St.Icon({
+            gicon: new Gio.FileIcon({ file: iconFile }),
+            style_class: 'z13-logo',
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this.add_child(this._label);
+        this._label = new St.Label({
+            text: '',
+            y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'z13-panel-label',
+        });
+        const panelBox = new St.BoxLayout({ style_class: 'z13-panel' });
+        panelBox.add_child(this._logo);
+        panelBox.add_child(this._label);
+        this.add_child(panelBox);
 
         this._buildMenu();
     }
@@ -474,15 +487,16 @@ class Z13Indicator extends PanelMenu.Button {
 
     setOffline() {
         this._offline.show();
-        this._label.text = 'Z13 ✕';
+        this._label.text = '✕';
     }
 
     update(state) {
         this._offline.hide();
-        this._label.text = 'Z13';
+        const t = state.telemetry;
+        const temp = t?.cpu_temp ?? state.temperature;
+        this._label.text = temp ? `${temp}°` : '';
 
         const caps = state.capabilities ?? {};
-
         this._profileGroup.setActive(state.profile);
 
         const hasFan = !!caps.fan_curve;
@@ -541,8 +555,6 @@ class Z13Indicator extends PanelMenu.Button {
             this._battGroup.setActive(state.battery_limit || 100);
 
         this._updatePresets(state);
-
-        const t = state.telemetry;
 
         // Thermal status pill + context (z13gui-plus thresholds).
         const maxTemp = Math.max(t?.cpu_temp ?? 0, t?.gpu_temp ?? 0);
