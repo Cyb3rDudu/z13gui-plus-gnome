@@ -492,9 +492,6 @@ class Z13Indicator extends PanelMenu.Button {
 
     update(state) {
         this._offline.hide();
-        const t = state.telemetry;
-        const temp = t?.cpu_temp ?? state.temperature;
-        this._label.text = temp ? `${temp}°` : '';
 
         const caps = state.capabilities ?? {};
         this._profileGroup.setActive(state.profile);
