@@ -100,6 +100,25 @@
     font-size: 10pt;
 }
 
+/* Preset rows */
+.z13-preset-row {
+    spacing: 4px;
+}
+
+.z13-preset-row .z13-btn {
+    padding: 6px 10px;
+}
+
+.z13-mini {
+    font-size: 9pt;
+    font-weight: 700;
+    padding: 6px 8px !important;
+}
+
+.z13-mini.active {
+    background-color: #26a269;
+}
+
 /* Status pill + context strip */
 .z13-status {
     padding: 4px 0 8px 0;

@@ -22,7 +22,8 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 const PROFILES = ['quiet', 'balanced', 'performance'];
 const FAN_PRESETS = ['auto', 'balanced', 'turbo'];
 const BATTERY_PRESETS = [100, 80, 60];
-const TDP_PRESETS = [45, 60, 70, 80, 90]; // watts, simple mode
+const TDP_PRESETS = [45, 60, 70, 75, 80, 90]; // watts; > TDP_SAFE_W requires force
+const TDP_SAFE_W = 75;
 const RGB_MODES = ['static', 'breathe', 'cycle', 'rainbow', 'strobe'];
 const SPEEDS = ['slow', 'normal', 'fast'];
 const BRIGHTNESS = [1, 2, 3]; // Low / Medium / High
@@ -172,7 +173,7 @@ class Z13Indicator extends PanelMenu.Button {
         content.add_child(this._tdpSection);
         this._tdpGroup = makeButtonGroup(
             TDP_PRESETS.map(w => ({ value: w, label: `${w}W` })),
-            w => send('tdp', { Set: String(w) }));
+            w => send('tdp', { Set: String(w), force: w > TDP_SAFE_W }));
         content.add_child(this._tdpGroup.actor);
 
         // ── Beleuchtung ──
@@ -218,13 +219,15 @@ class Z13Indicator extends PanelMenu.Button {
         this._speedRow.add_child(this._speedGroup.actor);
         this._lightBox.add_child(this._speedRow);
 
+        this._brightnessRow = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
         this._brightnessGroup = makeButtonGroup(
             BRIGHTNESS.map(n => ({
                 value: n,
                 label: { 1: 'Niedrig', 2: 'Mittel', 3: 'Hoch' }[n],
             })),
             v => apply({ brightness: v }));
-        this._lightBox.add_child(this._brightnessGroup.actor);
+        this._brightnessRow.add_child(this._brightnessGroup.actor);
+        this._lightBox.add_child(this._brightnessRow);
         content.add_child(this._lightBox);
 
         // ── Akku-Limit ──
@@ -237,6 +240,57 @@ class Z13Indicator extends PanelMenu.Button {
             })),
             v => send('batterylimit', { Set: String(v) }));
         content.add_child(this._battGroup.actor);
+
+        // ── Presets & Automatik ──
+        this._presetSection = sectionTitle('Presets');
+        content.add_child(this._presetSection);
+        this._presetBox = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
+        this._presetSign = '';
+        this._presetRows = null;
+        content.add_child(this._presetBox);
+
+        // Automation toggle (assignment happens via AC/BAT chips per preset)
+        this._autoBtn = new St.Button({
+            label: 'Automatik: –',
+            can_focus: true,
+            x_expand: true,
+            style_class: 'z13-btn',
+        });
+        this._autoBtn.connect('clicked', () => {
+            const pol = this._ext.state?.power_policy;
+            const enable = !(pol?.enabled ?? false);
+            this._ext.send('power-policy-set', {
+                Enabled: enable,
+                // Empty strings preserve current assignments / pick recommended.
+                ACPreset: '',
+                BatPreset: '',
+            });
+        });
+        content.add_child(this._autoBtn);
+
+        this._saveBtn = new St.Button({
+            label: 'Aktuelle Einstellungen als Preset speichern',
+            can_focus: true,
+            x_expand: true,
+            style_class: 'z13-btn',
+        });
+        this._saveBtn.connect('clicked', () => {
+            const d = new Date();
+            const name = `Gespeichert ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+            this._ext.send('preset-save', { Name: name });
+        });
+        content.add_child(this._saveBtn);
+
+        this._recommendBtn = new St.Button({
+            label: 'Empfohlene Presets erstellen',
+            can_focus: true,
+            x_expand: true,
+            style_class: 'z13-btn',
+        });
+        this._recommendBtn.connect('clicked', () =>
+            this._ext.send('restore-recommended', {}));
+        this._recommendBtn.hide();
+        content.add_child(this._recommendBtn);
 
         // ── Telemetrie ──
         content.add_child(sectionTitle('Telemetrie'));
@@ -285,6 +339,90 @@ class Z13Indicator extends PanelMenu.Button {
             if (open)
                 this._ext.refreshState();
         });
+    }
+
+    /** Rebuild the preset rows when the preset list changes; refresh states otherwise. */
+    _updatePresets(state) {
+        const presets = state.presets ?? {};
+        const names = Object.keys(presets).sort();
+        const pol = state.power_policy;
+
+        const hasPresets = names.length > 0;
+        this._presetSection.visible = hasPresets;
+        this._presetBox.visible = hasPresets;
+        this._autoBtn.visible = hasPresets;
+        this._saveBtn.visible = hasPresets;
+        this._recommendBtn.visible = !hasPresets;
+
+        this._autoBtn.label = pol?.enabled ? 'Automatik: AN' : 'Automatik: AUS';
+        this._autoBtn.change_style_pseudo_class?.('active', !!pol?.enabled);
+        if (pol?.enabled)
+            this._autoBtn.add_style_pseudo_class('active');
+        else
+            this._autoBtn.remove_style_pseudo_class('active');
+
+        const sign = names.join('|');
+        if (sign !== this._presetSign) {
+            this._presetSign = sign;
+            this._presetBox.destroy_all_children();
+            this._presetRows = new Map();
+
+            for (const name of names) {
+                const row = new St.BoxLayout({ style_class: 'z13-row z13-preset-row' });
+
+                const applyBtn = new St.Button({
+                    label: name,
+                    can_focus: true,
+                    x_expand: true,
+                    style_class: 'z13-btn',
+                });
+                applyBtn.connect('clicked', () =>
+                    this._ext.send('preset-apply', { Name: name }));
+
+                const acBtn = new St.Button({
+                    label: 'AC',
+                    can_focus: true,
+                    style_class: 'z13-btn z13-mini',
+                });
+                acBtn.connect('clicked', () =>
+                    this._ext.send('power-policy-set', {
+                        Enabled: true,
+                        ACPreset: name,
+                        BatPreset: pol?.battery_preset ?? '',
+                    }));
+
+                const batBtn = new St.Button({
+                    label: 'BAT',
+                    can_focus: true,
+                    style_class: 'z13-btn z13-mini',
+                });
+                batBtn.connect('clicked', () =>
+                    this._ext.send('power-policy-set', {
+                        Enabled: true,
+                        ACPreset: pol?.ac_preset ?? '',
+                        BatPreset: name,
+                    }));
+
+                row.add_child(applyBtn);
+                row.add_child(acBtn);
+                row.add_child(batBtn);
+                this._presetBox.add_child(row);
+                this._presetRows.set(name, { applyBtn, acBtn, batBtn });
+            }
+        }
+
+        for (const [name, { applyBtn, acBtn, batBtn }] of this._presetRows ?? []) {
+            applyBtn.change_style_pseudo_class?.('active', false);
+            applyBtn.remove_style_pseudo_class('active');
+            if (state.active_preset === name)
+                applyBtn.add_style_pseudo_class('active');
+            acBtn.remove_style_pseudo_class('active');
+            if (pol?.ac_preset === name)
+                acBtn.add_style_pseudo_class('active');
+            batBtn.remove_style_pseudo_class('active');
+            if (pol?.battery_preset === name)
+                batBtn.add_style_pseudo_class('active');
+        }
     }
 
     _sendLighting(fields) {
@@ -354,6 +492,7 @@ class Z13Indicator extends PanelMenu.Button {
             const vis = MODE_VIS[activeMode] ?? MODE_VIS.static;
             this._colorRow.visible = vis.color1;
             this._speedRow.visible = vis.speed;
+            this._brightnessRow.visible = activeMode !== 'off';
 
             if (lit.color)
                 this._colorGroup.setActive(lit.color.toLowerCase());
@@ -366,6 +505,8 @@ class Z13Indicator extends PanelMenu.Button {
         this._battGroup.actor.visible = hasBatt;
         if (hasBatt)
             this._battGroup.setActive(state.battery_limit || 100);
+
+        this._updatePresets(state);
 
         const t = state.telemetry;
 
