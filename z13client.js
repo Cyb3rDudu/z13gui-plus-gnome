@@ -6,9 +6,14 @@
 // Verified against GNOME Shell 50 / GJS 1.88 GI bindings:
 //   client.connect_async(addr, cancellable, callback) → void, then connect_finish
 //   out.write_bytes(bytes, cancellable)               → n_written (sync)
-//   inp.read_bytes(n, cancellable)                    → GLib.Bytes (sync, blocks)
-//   inp.is_readable()                                 → bool
-//   inp.read_nonblocking(n, cancellable)              → GLib.Bytes | null
+//   inp.read_bytes(n, cancellable)                    → GLib.Bytes (sync, blocks —
+//     only used in short-lived request() with a 2s socket timeout)
+//   inp.read_bytes_async(n, priority, cancellable, cb)
+//     + read_bytes_finish                              → async loop for subscribe()
+//   Gio.Socket.set_timeout(0)                          → clear timeout for streams
+//
+// (read_nonblocking is NOT introspectable in GJS; is_readable() polling is
+// replaced by the async read loop — do not reintroduce either.)
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -122,6 +127,8 @@ export function subscribe(onEvent) {
             const msg = JSON.parse(line);
             if (msg.event)
                 onEvent(msg.event);
+            else if (msg.ok === false)
+                console.warn(`[z13ctl] subscribe: ${msg.error ?? 'rejected'}`);
         } catch {}
     };
 
@@ -157,6 +164,7 @@ export function subscribe(onEvent) {
     const start = () => {
         if (cancelled)
             return;
+        lineBuf = ''; // never carry a partial line across connections
         connect().then(c => {
             if (cancelled) {
                 c.close(null);

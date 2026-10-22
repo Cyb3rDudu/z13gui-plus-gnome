@@ -5,7 +5,7 @@
 //     provides the panel button AND this.menu (a PopupMenu.PopupMenu)
 //   - PopupMenuBase.box is an St.BoxLayout — arbitrary widgets allowed
 //   - St.Widget.add/remove_style_pseudo_class
-//   - St.BoxLayout {vertical}, St.Button, St.Label, St.ScrollView
+//   - St.BoxLayout {vertical}, St.Button, St.Label
 //     (there is no St.HBox/VBox, no St.Slider, no St.Switch)
 //
 // Mirrors z13gui-plus features: profile, fan mode, TDP, battery limit,
@@ -348,7 +348,6 @@ class Z13Indicator extends PanelMenu.Button {
         this._recommendBtn.visible = !hasPresets;
 
         this._autoBtn.label = pol?.enabled ? 'Automatik: AN' : 'Automatik: AUS';
-        this._autoBtn.change_style_pseudo_class?.('active', !!pol?.enabled);
         if (pol?.enabled)
             this._autoBtn.add_style_pseudo_class('active');
         else
@@ -405,7 +404,6 @@ class Z13Indicator extends PanelMenu.Button {
         }
 
         for (const [name, { applyBtn, acBtn, batBtn }] of this._presetRows ?? []) {
-            applyBtn.change_style_pseudo_class?.('active', false);
             applyBtn.remove_style_pseudo_class('active');
             if (state.active_preset === name)
                 applyBtn.add_style_pseudo_class('active');
