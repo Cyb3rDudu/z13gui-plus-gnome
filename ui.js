@@ -13,6 +13,7 @@
 // Controls are shown only for capabilities the daemon reports.
 
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
@@ -395,15 +396,54 @@ class Z13Indicator extends PanelMenu.Button {
                         BatPreset: name,
                     }));
 
+                // Delete with two-step arm-confirm (no dialogs in shell menus).
+                // The daemon refuses to delete presets assigned by the policy.
+                const delBtn = new St.Button({
+                    label: '✕',
+                    can_focus: true,
+                    style_class: 'z13-btn z13-mini z13-del',
+                });
+                delBtn._armed = false;
+                delBtn._armTimer = 0;
+                delBtn.connect('clicked', () => {
+                    if (!delBtn._armed) {
+                        delBtn._armed = true;
+                        delBtn.label = 'Wirklich?';
+                        delBtn.add_style_pseudo_class('active');
+                        delBtn._armTimer = GLib.timeout_add_seconds(
+                            GLib.PRIORITY_DEFAULT, 4, () => {
+                                delBtn._armed = false;
+                                delBtn.label = '✕';
+                                delBtn.remove_style_pseudo_class('active');
+                                delBtn._armTimer = 0;
+                                return GLib.SOURCE_REMOVE;
+                            });
+                        return;
+                    }
+                    if (delBtn._armTimer) {
+                        GLib.source_remove(delBtn._armTimer);
+                        delBtn._armTimer = 0;
+                    }
+                    this._ext.send('preset-delete', { Name: name });
+                });
+                const connectDestroy = () => {
+                    if (delBtn._armTimer) {
+                        GLib.source_remove(delBtn._armTimer);
+                        delBtn._armTimer = 0;
+                    }
+                };
+                delBtn.connect('destroy', connectDestroy);
+
                 row.add_child(applyBtn);
                 row.add_child(acBtn);
                 row.add_child(batBtn);
+                row.add_child(delBtn);
                 this._presetBox.add_child(row);
-                this._presetRows.set(name, { applyBtn, acBtn, batBtn });
+                this._presetRows.set(name, { applyBtn, acBtn, batBtn, delBtn });
             }
         }
 
-        for (const [name, { applyBtn, acBtn, batBtn }] of this._presetRows ?? []) {
+        for (const [name, { applyBtn, acBtn, batBtn, delBtn }] of this._presetRows ?? []) {
             applyBtn.remove_style_pseudo_class('active');
             if (state.active_preset === name)
                 applyBtn.add_style_pseudo_class('active');
@@ -413,6 +453,9 @@ class Z13Indicator extends PanelMenu.Button {
             batBtn.remove_style_pseudo_class('active');
             if (pol?.battery_preset === name)
                 batBtn.add_style_pseudo_class('active');
+            // Assigned presets cannot be deleted (daemon policy).
+            delBtn.reactive = pol?.ac_preset !== name && pol?.battery_preset !== name;
+            delBtn.opacity = delBtn.reactive ? 255 : 96;
         }
     }
 
