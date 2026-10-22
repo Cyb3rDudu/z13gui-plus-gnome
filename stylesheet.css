@@ -1,7 +1,7 @@
 /* z13ctl-plus extension styles
  * St CSS subset: no flexbox; spacing works on StBoxLayout. */
 
-/* Panel: ROG logo + temperature */
+/* Panel: ROG logo + offline marker */
 .z13-logo {
     icon-size: 16px;
 }

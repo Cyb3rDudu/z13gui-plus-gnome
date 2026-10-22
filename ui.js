@@ -116,7 +116,7 @@ class Z13Indicator extends PanelMenu.Button {
 
         this._ext = ext;
 
-        // ROG logo + temperature readout in the panel.
+        // ROG logo in the panel; the label only carries the offline ✕ marker.
         const iconFile = Gio.File.new_for_path(
             `${ext.path}/assets/rog-${St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_LIGHT ? 'black' : 'white'}.png`);
         this._logo = new St.Icon({
@@ -492,7 +492,9 @@ class Z13Indicator extends PanelMenu.Button {
 
     update(state) {
         this._offline.hide();
+        this._label.text = '';
 
+        const t = state.telemetry;
         const caps = state.capabilities ?? {};
         this._profileGroup.setActive(state.profile);
 
