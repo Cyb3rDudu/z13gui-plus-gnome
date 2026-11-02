@@ -18,6 +18,11 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import {
+    makeCurveEditor,
+    curveString,
+    defaultFanCurve,
+} from './curveEditor.js';
 
 // ── z13gui-plus feature constants ────────────────────────────────────
 
@@ -83,7 +88,26 @@ const TELEM_ROWS = [
     ['cpu_util', 'CPU Last', ' %'],
     ['gpu_util', 'GPU Last', ' %'],
     ['apu_power_w', 'APU', ' W'],
+    // Phase 2: memory & clocks (hidden by update() when the field is absent)
+    ['npu_util', 'NPU Last', ' %'],
+    ['cpu_clock_mhz', 'CPU-Takt', ' MHz'],
+    ['gpu_clock_mhz', 'GPU-Takt', ' MHz'],
+    ['npu_clock_mhz', 'NPU-Takt', ' MHz'],
+    ['mem_clock_mhz', 'Mem-Takt', ' MHz'],
+    ['memory_used_mb', 'RAM', ' GB'],
+    ['vram_used_mb', 'VRAM', ' GB'],
 ];
+
+/** Formats a telemetry value for its row unit. */
+function formatTelem(key, value, unit) {
+    if (value === null || value === undefined || Number.isNaN(value))
+        return '–';
+    if (unit === ' GB')
+        return `${(value / 1024).toFixed(1)}`;
+    if (unit === ' W' && !Number.isInteger(value))
+        return value.toFixed(1);
+    return String(value);
+}
 
 // ── builders (plain functions, no GObject subclassing needed) ────────
 
@@ -129,6 +153,26 @@ function makeButtonGroup(options, onPick, styleClass = 'z13-group') {
                     btn.add_style_pseudo_class('active');
                 else
                     btn.remove_style_pseudo_class('active');
+            }
+        },
+        /** Rebuild the option set (for dynamic choices, e.g. EPP). */
+        rebuild(newOptions, newOnPick) {
+            box.destroy_all_children();
+            buttons.clear();
+            if (newOnPick)
+                onPick = newOnPick;
+            for (const opt of newOptions) {
+                const btn = new St.Button({
+                    label: opt.label,
+                    can_focus: true,
+                    x_expand: true,
+                    style_class: 'z13-btn',
+                });
+                if (opt.style)
+                    btn.style = opt.style;
+                btn.connect('clicked', () => onPick(opt.value));
+                buttons.set(opt.value, btn);
+                box.add_child(btn);
             }
         },
     };
@@ -207,6 +251,59 @@ class Z13Indicator extends PanelMenu.Button {
         });
         this._fanSafety.hide();
         fanCol.add_child(this._fanSafety);
+
+        // ── Lüfterkurven-Editor (§5: draggable temp→pwm chart) ──
+        this._curveToggleBtn = new St.Button({
+            label: 'Kurve bearbeiten',
+            can_focus: true,
+            x_expand: true,
+            style_class: 'z13-btn z13-mini',
+        });
+        this._curveToggleBtn.connect('clicked', () => {
+            this._curveBox.visible = !this._curveBox.visible;
+            this._curveToggleBtn.label = this._curveBox.visible ? 'Kurve schließen' : 'Kurve bearbeiten';
+        });
+        fanCol.add_child(this._curveToggleBtn);
+
+        this._curveBox = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
+        this._curve = makeCurveEditor({
+            onDirty: dirty => {
+                this._curveDirtyLbl.visible = dirty;
+            },
+        });
+        this._curveBox.add_child(this._curve.actor);
+        const curveActions = new St.BoxLayout({ style_class: 'z13-row' });
+        this._curveDirtyLbl = new St.Label({
+            text: 'GEÄNDERT',
+            style_class: 'z13-pill z13-warn',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.START,
+        });
+        this._curveDirtyLbl.hide();
+        curveActions.add_child(this._curveDirtyLbl);
+        const curveSave = new St.Button({
+            label: 'Speichern',
+            can_focus: true,
+            style_class: 'z13-btn z13-mini',
+        });
+        curveSave.connect('clicked', () => {
+            send('fancurve', { Set: curveString(this._curve.getPoints()) });
+        });
+        curveActions.add_child(curveSave);
+        const curveReset = new St.Button({
+            label: 'Zurücksetzen',
+            can_focus: true,
+            style_class: 'z13-btn z13-mini',
+        });
+        curveReset.connect('clicked', () => {
+            // Reload the active curve from state (or the daemon default).
+            this._loadCurveFromState(this._ext.state);
+        });
+        curveActions.add_child(curveReset);
+        this._curveBox.add_child(curveActions);
+        this._curveBox.hide();
+        fanCol.add_child(this._curveBox);
+
         content.add_child(fanCol);
 
         // ── TDP ──
@@ -227,6 +324,44 @@ class Z13Indicator extends PanelMenu.Button {
         this._tdpResetBtn.connect('clicked', () => send('tdp-reset', {}));
         content.add_child(this._tdpResetBtn);
 
+        // PL2 (SPPT short boost) — advanced TDP presets 35–93 W.
+        this._pl2Label = new St.Label({ text: 'PL2 (Boost)', style_class: 'z13-name' });
+        this._pl2Label.hide();
+        content.add_child(this._pl2Label);
+        this._pl2Group = makeButtonGroup(
+            [54, 64, 70, 80, 93].map(w => ({ value: w, label: `${w}W` })),
+            w => {
+                const tdp = this._ext.state?.tdp ?? {};
+                const maxW = Math.max(tdp.pl1_spl ?? 45, w, tdp.pl3_fppt ?? 0);
+                send('tdp', {
+                    Set: String(tdp.pl1_spl ?? 45),
+                    PL1: String(tdp.pl1_spl ?? 45),
+                    PL2: String(w),
+                    force: maxW > TDP_SAFE_W,
+                });
+            });
+        this._pl2Group.actor.hide();
+        content.add_child(this._pl2Group.actor);
+
+        // PL3 (FPPT fast boost)
+        this._pl3Label = new St.Label({ text: 'PL3 (Spitzenboost)', style_class: 'z13-name' });
+        this._pl3Label.hide();
+        content.add_child(this._pl3Label);
+        this._pl3Group = makeButtonGroup(
+            [70, 80, 93].map(w => ({ value: w, label: `${w}W` })),
+            w => {
+                const tdp = this._ext.state?.tdp ?? {};
+                const maxW = Math.max(tdp.pl1_spl ?? 45, tdp.pl2_sppt ?? 0, w);
+                send('tdp', {
+                    Set: String(tdp.pl1_spl ?? 45),
+                    PL1: String(tdp.pl1_spl ?? 45),
+                    PL3: String(w),
+                    force: maxW > TDP_SAFE_W,
+                });
+            });
+        this._pl3Group.actor.hide();
+        content.add_child(this._pl3Group.actor);
+
         // ── CPU-Boost / Undervolt (requires cpu_power / ryzen_smu) ──
         this._boostSection = sectionTitle('CPU');
         content.add_child(this._boostSection);
@@ -237,6 +372,22 @@ class Z13Indicator extends PanelMenu.Button {
             })),
             on => send('cpu-boost', { Set: on ? '1' : '0' }));
         content.add_child(this._boostGroup.actor);
+
+        // Min CPU frequency presets (derived from cpu_power limits).
+        this._cpuMinLabel = new St.Label({ text: 'Min. CPU-Takt', style_class: 'z13-name' });
+        this._cpuMinLabel.hide();
+        content.add_child(this._cpuMinLabel);
+        this._cpuMinGroup = makeButtonGroup([], () => {});
+        this._cpuMinGroup.actor.hide();
+        content.add_child(this._cpuMinGroup.actor);
+
+        // Energy performance preference (choices from the daemon).
+        this._eppLabel = new St.Label({ text: 'Energie-Profil (EPP)', style_class: 'z13-name' });
+        this._eppLabel.hide();
+        content.add_child(this._eppLabel);
+        this._eppGroup = makeButtonGroup([], () => {});
+        this._eppGroup.actor.hide();
+        content.add_child(this._eppGroup.actor);
 
         this._uvSection = sectionTitle('Undervolt (Curve Optimizer)');
         content.add_child(this._uvSection);
@@ -433,12 +584,32 @@ class Z13Indicator extends PanelMenu.Button {
                 x_expand: true,
                 x_align: Clutter.ActorAlign.END,
             });
-            this._telemLabels.set(key, { value, unit });
+            this._telemLabels.set(key, { value, unit, row });
             const row = new St.BoxLayout({ style_class: 'z13-row' });
             row.add_child(new St.Label({ text: name, style_class: 'z13-name' }));
             row.add_child(value);
             this._telemBox.add_child(row);
         }
+
+        // APU power bar: Unicode block bar vs sustained limit (overview.go O3).
+        this._apuBarRow = new St.BoxLayout({ style_class: 'z13-row' });
+        this._apuBarRow.add_child(new St.Label({ text: 'APU-Leistung', style_class: 'z13-name' }));
+        this._apuBar = new St.Label({
+            text: '',
+            style_class: 'z13-value z13-apu-bar',
+            x_expand: true,
+            x_align: Clutter.ActorAlign.END,
+        });
+        this._apuBarRow.add_child(this._apuBar);
+        this._telemBox.add_child(this._apuBarRow);
+
+        // Battery detail (state.battery_detail) below Akku-Limit.
+        this._battDetail = new St.Label({
+            text: '',
+            style_class: 'z13-context',
+        });
+        content.add_child(this._battDetail);
+        this._battDetail.hide();
         content.add_child(this._telemBox);
 
         // Static menu content — no scrolling, the popup sizes itself.
@@ -606,6 +777,15 @@ class Z13Indicator extends PanelMenu.Button {
         }
     }
 
+    /** Load the curve editor baseline from daemon state (or defaults). */
+    _loadCurveFromState(state) {
+        const pts = state?.fan_curve?.points?.length
+            ? state.fan_curve.points.map(p => ({ temp: p.temp, pwm: p.pwm }))
+            : defaultFanCurve();
+        this._curve.setPoints(pts);
+        this._curveDirtyLbl.hide();
+    }
+
     _sendLighting(fields) {
         const s = this._ext.state?.lighting ?? {};
         this._ext.send('apply', {
@@ -652,21 +832,61 @@ class Z13Indicator extends PanelMenu.Button {
             } else {
                 this._fanGroup.setActive('auto');
             }
+
+            // Curve editor: baseline, live temp, safety lock.
+            if (state.fan_curve_active && state.fan_curve?.points?.length)
+                this._loadCurveFromState(state);
+            this._curve.setApuTemp(
+                t?.cpu_temp ?? state.temperature ?? 0);
+            this._curve.setInteractive(!locked);
         }
 
         const hasTdp = !!caps.tdp;
         this._tdpSection.visible = hasTdp;
         this._tdpGroup.actor.visible = hasTdp;
         this._tdpResetBtn.visible = hasTdp;
-        if (hasTdp && state.tdp_active && state.tdp)
-            this._tdpGroup.setActive(state.tdp.pl1_spl);
+        this._pl2Label.visible = hasTdp;
+        this._pl2Group.actor.visible = hasTdp;
+        this._pl3Label.visible = hasTdp;
+        this._pl3Group.actor.visible = hasTdp;
+        if (hasTdp && state.tdp) {
+            if (state.tdp_active)
+                this._tdpGroup.setActive(state.tdp.pl1_spl);
+            this._pl2Group.setActive(state.tdp.pl2_sppt);
+            this._pl3Group.setActive(state.tdp.pl3_fppt);
+        }
 
-        // CPU boost (requires cpu_power state from the daemon)
+        // CPU boost, min frequency, EPP (requires cpu_power state)
         const hasCpu = !!state.cpu_power;
         this._boostSection.visible = hasCpu;
         this._boostGroup.actor.visible = hasCpu;
-        if (hasCpu)
+        this._cpuMinLabel.visible = hasCpu;
+        this._cpuMinGroup.actor.visible = hasCpu;
+        this._eppLabel.visible = hasCpu && !!(state.cpu_power.epp_choices?.length);
+        this._eppGroup.actor.visible = this._eppLabel.visible;
+        if (hasCpu) {
             this._boostGroup.setActive(state.cpu_power.boost);
+
+            // Min frequency presets: 5 steps between the kernel limits.
+            const cp = state.cpu_power;
+            const minMHz = Math.ceil(cp.min_limit_khz / 1000 / 100) * 100;
+            const maxMHz = Math.floor(cp.max_limit_khz / 1000 / 100) * 100;
+            if (maxMHz > minMHz) {
+                const step = Math.round((maxMHz - minMHz) / 4 / 100) * 100;
+                const steps = [0, 1, 2, 3, 4].map(i => minMHz + i * step);
+                this._cpuMinGroup.rebuild(
+                    steps.map(mhz => ({ value: mhz * 1000, label: mhz >= 1000 ? `${(mhz / 1000).toFixed(1)}G` : `${mhz}` })),
+                    khz => send('cpu-min', { Set: String(khz) }));
+                this._cpuMinGroup.setActive(cp.min_frequency_khz);
+            }
+
+            if (cp.epp_choices?.length) {
+                this._eppGroup.rebuild(
+                    cp.epp_choices.map(e => ({ value: e, label: e.toUpperCase() })),
+                    v => send('cpu-epp', { Set: v }));
+                this._eppGroup.setActive(cp.epp);
+            }
+        }
 
         // Undervolt (requires ryzen_smu)
         const hasUv = !!state.undervolt_available;
@@ -717,6 +937,22 @@ class Z13Indicator extends PanelMenu.Button {
         if (hasBoot)
             setToggle(this._bootBtn, state.boot_sound > 0);
 
+        // Battery detail (O8): percent · rate · status · health.
+        const bd = state.battery_detail;
+        if (bd) {
+            const status = {
+                Charging: 'lädt', Discharging: 'entlädt',
+                'Not charging': 'lädt nicht', Full: 'voll',
+            }[bd.status] ?? bd.status;
+            const rate = parseFloat(bd.power_watts || '0');
+            this._battDetail.text =
+                `Akku ${bd.capacity_pct}% · ${rate.toFixed(1)} W · ${status}` +
+                (bd.health_pct ? ` · Gesundheit ${bd.health_pct}%` : '');
+            this._battDetail.show();
+        } else {
+            this._battDetail.hide();
+        }
+
         this._updatePresets(state);
 
         // Thermal status pill + context (z13gui-plus thresholds).
@@ -741,13 +977,32 @@ class Z13Indicator extends PanelMenu.Button {
             ctx.push(`PL1 ${state.tdp.pl1_spl}W`);
         this._statusContext.text = ctx.join(' · ');
 
-        for (const [key, { value, unit }] of this._telemLabels) {
+        for (const [key, { value, unit, row }] of this._telemLabels) {
             let v = t?.[key];
             if (key === 'cpu_temp' && v == null)
                 v = state.temperature;
             if (key === 'cpu_fan_rpm' && v == null)
                 v = state.fan_rpm;
-            value.text = v == null ? '–' : `${v}${unit}`;
+            // Hide optional rows (clocks/memory/NPU) when the daemon lacks them.
+            row.visible = v != null ||
+                ['cpu_temp', 'gpu_temp', 'cpu_fan_rpm', 'gpu_fan_rpm',
+                    'cpu_util', 'gpu_util', 'apu_power_w'].includes(key);
+            value.text = v == null ? '–' : `${formatTelem(key, v, unit)}${unit}`;
+        }
+
+        // APU power bar: ▮ blocks vs sustained limit (PL1).
+        const apuW = t?.apu_power_w ?? 0;
+        const limitW = state.tdp?.pl1_spl ?? 0;
+        if (apuW > 0 && limitW > 0) {
+            const blocks = 12;
+            const frac = Math.min(apuW / limitW, 1.5); // beyond limit: all red-ish
+            const filled = Math.min(Math.round(frac * blocks), blocks);
+            this._apuBar.text =
+                '▮'.repeat(filled) + '▯'.repeat(blocks - filled) +
+                ` ${apuW.toFixed(1)}/${limitW}W`;
+            this._apuBarRow.show();
+        } else {
+            this._apuBarRow.hide();
         }
     }
 });

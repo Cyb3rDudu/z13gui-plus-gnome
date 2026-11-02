@@ -133,6 +133,17 @@
     padding: 2px 6px;
 }
 
+/* Fan-curve editor canvas */
+.z13-curve {
+    background-color: rgba(0, 0, 0, 0.35);
+    border-radius: 8px;
+}
+
+.z13-apu-bar {
+    font-family: monospace;
+    letter-spacing: -1px;
+}
+
 /* Status pill + context strip */
 .z13-status {
     padding: 4px 0 8px 0;
