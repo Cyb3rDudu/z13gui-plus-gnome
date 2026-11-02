@@ -69,7 +69,8 @@ export function makeCurveEditor({ width = 380, height = 200, onDirty = null } = 
     let apuTemp = 0;
     let chartX = 0, chartY = 0, chartW = 1, chartH = 1;
 
-    const actor = new Clutter.Actor({
+    const actor = new St.BoxLayout({
+        vertical: true,
         width,
         height,
         reactive: true,
