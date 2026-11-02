@@ -584,11 +584,11 @@ class Z13Indicator extends PanelMenu.Button {
                 x_expand: true,
                 x_align: Clutter.ActorAlign.END,
             });
-            this._telemLabels.set(key, { value, unit, row });
             const row = new St.BoxLayout({ style_class: 'z13-row' });
             row.add_child(new St.Label({ text: name, style_class: 'z13-name' }));
             row.add_child(value);
             this._telemBox.add_child(row);
+            this._telemLabels.set(key, { value, unit, row });
         }
 
         // APU power bar: Unicode block bar vs sustained limit (overview.go O3).
