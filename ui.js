@@ -18,11 +18,6 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
-import {
-    makeCurveEditor,
-    curveString,
-    defaultFanCurve,
-} from './curveEditor.js';
 
 // ── z13gui-plus feature constants ────────────────────────────────────
 
@@ -289,64 +284,12 @@ class Z13Indicator extends PanelMenu.Button {
         this._fanSafety.hide();
         fanCol.add_child(this._fanSafety);
 
-        // ── Lüfterkurven-Editor (§5: draggable temp→pwm chart) ──
-        this._curveToggleBtn = new St.Button({
-            label: 'Kurve bearbeiten',
-            can_focus: true,
-            x_expand: true,
-            style_class: 'z13-btn z13-mini',
-        });
-        this._curveToggleBtn.connect('clicked', () => {
-            this._curveBox.visible = !this._curveBox.visible;
-            this._curveToggleBtn.label = this._curveBox.visible ? 'Kurve schließen' : 'Kurve bearbeiten';
-        });
-        fanCol.add_child(this._curveToggleBtn);
-
-        this._curveBox = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
-        this._curve = makeCurveEditor({
-            onDirty: dirty => {
-                this._curveDirtyLbl.visible = dirty;
-            },
-        });
-        this._curveBox.add_child(this._curve.actor);
-        const curveActions = new St.BoxLayout({ style_class: 'z13-row' });
-        this._curveDirtyLbl = new St.Label({
-            text: 'GEÄNDERT',
-            style_class: 'z13-pill z13-warn',
-            x_expand: true,
-            x_align: Clutter.ActorAlign.START,
-        });
-        this._curveDirtyLbl.hide();
-        curveActions.add_child(this._curveDirtyLbl);
-        const curveSave = new St.Button({
-            label: 'Speichern',
-            can_focus: true,
-            style_class: 'z13-btn z13-mini',
-        });
-        curveSave.connect('clicked', () => {
-            send('fancurve', { Set: curveString(this._curve.getPoints()) });
-        });
-        curveActions.add_child(curveSave);
-        const curveReset = new St.Button({
-            label: 'Zurücksetzen',
-            can_focus: true,
-            style_class: 'z13-btn z13-mini',
-        });
-        curveReset.connect('clicked', () => {
-            // Reload the active curve from state (or the daemon default).
-            this._loadCurveFromState(this._ext.state);
-        });
-        curveActions.add_child(curveReset);
-        this._curveBox.add_child(curveActions);
-        this._curveBox.hide();
-        fanCol.add_child(this._curveBox);
-
         page('power').add_child(fanCol);
 
         // ── TDP ──
         this._tdpSection = sectionTitle('TDP — Strombudget');
         this._tdpHelp = new St.Label({
-            text: 'PL1 = Dauerleistung · PL2 = Boost (~2 Min) · PL3 = Sekunden-Spitzen. Weniger = leiser & kühler.',
+            text: 'Setzt PL1=PL2=PL3: Dauer- und Boost-Leistung gemeinsam. Weniger = leiser & kühler, mehr = Punch.',
             style_class: 'z13-context z13-help',
         });
         this._tdpHelp.hide();
@@ -356,62 +299,6 @@ class Z13Indicator extends PanelMenu.Button {
             TDP_PRESETS.map(w => ({ value: w, label: `${w}W` })),
             w => send('tdp', { Set: String(w), force: w > TDP_SAFE_W }));
         page('power').add_child(this._tdpGroup.actor);
-
-        // TDP reset (back to profile defaults)
-        this._tdpResetBtn = new St.Button({
-            label: 'TDP zurücksetzen',
-            can_focus: true,
-            x_expand: true,
-            style_class: 'z13-btn z13-mini',
-        });
-        this._tdpResetBtn.connect('clicked', () => send('tdp-reset', {}));
-        page('power').add_child(this._tdpResetBtn);
-
-        // PL2 (SPPT short boost) — advanced TDP presets 35–93 W.
-        this._pl2Label = new St.Label({ text: 'PL2 — Boost (kurzzeitig)', style_class: 'z13-name' });
-        this._pl2Label.hide();
-        page('power').add_child(this._pl2Label);
-        this._pl2Group = makeButtonGroup(
-            [54, 64, 70, 80, 93].map(w => ({ value: w, label: `${w}W` })),
-            w => {
-                // handleTDP defaults missing PL fields to Set — always send
-                // all three so untouched limits survive (advanced-mode logic).
-                const tdp = this._ext.state?.tdp ?? {};
-                const pl1 = tdp.pl1_spl ?? 45;
-                const pl2 = tdp.pl2_sppt || pl1;
-                const pl3 = tdp.pl3_fppt || pl1;
-                send('tdp', {
-                    Set: String(pl1),
-                    PL1: String(pl1),
-                    PL2: String(w),
-                    PL3: String(pl3),
-                    force: Math.max(pl1, w, pl3) > TDP_SAFE_W,
-                });
-            });
-        this._pl2Group.actor.hide();
-        page('power').add_child(this._pl2Group.actor);
-
-        // PL3 (FPPT fast boost)
-        this._pl3Label = new St.Label({ text: 'PL3 — Spitzenboost (Sekunden)', style_class: 'z13-name' });
-        this._pl3Label.hide();
-        page('power').add_child(this._pl3Label);
-        this._pl3Group = makeButtonGroup(
-            [70, 80, 93].map(w => ({ value: w, label: `${w}W` })),
-            w => {
-                const tdp = this._ext.state?.tdp ?? {};
-                const pl1 = tdp.pl1_spl ?? 45;
-                const pl2 = tdp.pl2_sppt || pl1;
-                const pl3 = tdp.pl3_fppt || pl1;
-                send('tdp', {
-                    Set: String(pl1),
-                    PL1: String(pl1),
-                    PL2: String(pl2),
-                    PL3: String(w),
-                    force: Math.max(pl1, pl2, w) > TDP_SAFE_W,
-                });
-            });
-        this._pl3Group.actor.hide();
-        page('power').add_child(this._pl3Group.actor);
 
         // ── CPU-Boost / Undervolt (requires cpu_power / ryzen_smu) ──
         this._boostSection = sectionTitle('CPU-Boost (Turbo)');
@@ -859,15 +746,6 @@ class Z13Indicator extends PanelMenu.Button {
         }
     }
 
-    /** Load the curve editor baseline from daemon state (or defaults). */
-    _loadCurveFromState(state) {
-        const pts = state?.fan_curve?.points?.length
-            ? state.fan_curve.points.map(p => ({ temp: p.temp, pwm: p.pwm }))
-            : defaultFanCurve();
-        this._curve.setPoints(pts);
-        this._curveDirtyLbl.hide();
-    }
-
     _sendLighting(fields) {
         const s = this._ext.state?.lighting ?? {};
         this._ext.send('apply', {
@@ -914,29 +792,15 @@ class Z13Indicator extends PanelMenu.Button {
             } else {
                 this._fanGroup.setActive('auto');
             }
-
-            // Curve editor: baseline, live temp, safety lock.
-            if (state.fan_curve_active && state.fan_curve?.points?.length)
-                this._loadCurveFromState(state);
-            this._curve.setApuTemp(
-                t?.cpu_temp ?? state.temperature ?? 0);
-            this._curve.setInteractive(!locked);
         }
 
         const hasTdp = !!caps.tdp;
         this._tdpSection.visible = hasTdp;
         this._tdpHelp.visible = hasTdp;
         this._tdpGroup.actor.visible = hasTdp;
-        this._tdpResetBtn.visible = hasTdp;
-        this._pl2Label.visible = hasTdp;
-        this._pl2Group.actor.visible = hasTdp;
-        this._pl3Label.visible = hasTdp;
-        this._pl3Group.actor.visible = hasTdp;
         if (hasTdp && state.tdp) {
             if (state.tdp_active)
                 this._tdpGroup.setActive(state.tdp.pl1_spl);
-            this._pl2Group.setActive(state.tdp.pl2_sppt);
-            this._pl3Group.setActive(state.tdp.pl3_fppt);
         }
 
         // CPU boost, min frequency, EPP (requires cpu_power state)
