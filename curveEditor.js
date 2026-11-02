@@ -11,6 +11,8 @@
 
 import Cairo from 'gi://cairo';
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
+import GLib from 'gi://GLib';
 import St from 'gi://St';
 
 const N_POINTS = 8;
@@ -76,20 +78,42 @@ export function makeCurveEditor({ width = 380, height = 200, onDirty = null } = 
         reactive: true,
         style_class: 'z13-curve',
     });
-    const canvas = new Clutter.Canvas();
-    actor.set_content(canvas);
-    // The canvas must learn its size once the actor is allocated.
-    let sized = false;
-    actor.connect('notify::allocation', () => {
-        if (sized)
+
+    // Clutter.Canvas is gone in Clutter 18 (GNOME 50): draw into a Cairo
+    // ImageSurface and push the pixels through St.ImageContent.set_bytes
+    // (the pattern used by e.g. the AppIndicator extension).
+    let imageContent = null;
+    let needsRedraw = true;
+    const invalidate = () => {
+        needsRedraw = true;
+        actor.queue_redraw();
+    };
+    actor.connect('paint', () => {
+        if (!needsRedraw)
             return;
-        const box = actor.get_allocation_box();
-        const w = Math.round(box.get_width()), h = Math.round(box.get_height());
-        if (w > 0 && h > 0) {
-            canvas.set_size(w, h);
-            canvas.invalidate();
-            sized = true;
+        needsRedraw = false;
+
+        const w = Math.max(1, Math.round(actor.width));
+        const h = Math.max(1, Math.round(actor.height));
+        const surface = new Cairo.ImageSurface(Cairo.Format.ARGB32, w, h);
+        const cr = new Cairo.Context(surface);
+        draw(cr, w, h);
+        cr.$dispose();
+        surface.flush();
+
+        if (!imageContent) {
+            imageContent = new St.ImageContent({
+                preferredWidth: w,
+                preferredHeight: h,
+            });
+            actor.set_content(imageContent);
         }
+        const backend = global.stage?.context?.get_backend?.();
+        const coglCtx = backend?.get_cogl_context?.() ?? [];
+        imageContent.set_bytes(...(Array.isArray(coglCtx) ? coglCtx : [coglCtx]),
+            GLib.Bytes.new(surface.get_data()),
+            Cogl.PixelFormat.ARGB_8888, w, h, surface.get_stride());
+        surface.$dispose();
     });
 
     // ── coordinate mapping (tdp.go) ──
@@ -138,8 +162,7 @@ export function makeCurveEditor({ width = 380, height = 200, onDirty = null } = 
         points.some((p, i) => p.temp !== savedPoints[i].temp || p.pwm !== savedPoints[i].pwm);
 
     // ── draw (tdp.go draw(), same layers/order) ──
-    canvas.connect('draw', (cv, cr) => {
-        const width = actor.width, height = actor.height;
+    function draw(cr, width, height) {
         chartX = LEFT_MARGIN;
         chartY = TOP_MARGIN;
         chartW = width - LEFT_MARGIN - RIGHT_MARGIN;
@@ -233,10 +256,7 @@ export function makeCurveEditor({ width = 380, height = 200, onDirty = null } = 
             cr.arc(tempToX(apuTemp), pwmToY(fanPWMAtTemp(points, apuTemp)), 7, 0, 2 * Math.PI);
             cr.stroke();
         }
-
-        cr.$dispose();
-        return false;
-    });
+    }
 
     // ── input: drag points (GestureDrag → button/motion events) ──
     const toWidgetCoords = event => {
@@ -257,7 +277,7 @@ export function makeCurveEditor({ width = 380, height = 200, onDirty = null } = 
         if (idx < 0)
             return Clutter.EVENT_PROPAGATE;
         dragging = idx;
-        canvas.invalidate();
+        invalidate();
         return Clutter.EVENT_STOP; // implicit pointer grab
     });
 
@@ -271,21 +291,21 @@ export function makeCurveEditor({ width = 380, height = 200, onDirty = null } = 
             points[dragging].temp = xToTemp(c[0]);
             points[dragging].pwm = yToPWM(c[1]);
             enforceConstraints(dragging);
-            canvas.invalidate();
+            invalidate();
             onDirty?.(isDirty());
             return Clutter.EVENT_STOP;
         }
         const prev = hovered;
         hovered = hitTest(c[0], c[1]);
         if (hovered !== prev)
-            canvas.invalidate();
+            invalidate();
         return Clutter.EVENT_PROPAGATE;
     });
 
     actor.connect('button-release-event', () => {
         if (dragging >= 0) {
             dragging = -1;
-            canvas.invalidate();
+            invalidate();
             return Clutter.EVENT_STOP;
         }
         return Clutter.EVENT_PROPAGATE;
@@ -297,18 +317,18 @@ export function makeCurveEditor({ width = 380, height = 200, onDirty = null } = 
         setPoints(pts) {
             points = (pts ?? defaultFanCurve()).slice(0, N_POINTS).map(p => ({ ...p }));
             savedPoints = points.map(p => ({ ...p }));
-            canvas.invalidate();
+            invalidate();
         },
         setApuTemp(temp) {
             apuTemp = temp | 0;
-            canvas.invalidate();
+            invalidate();
         },
         setInteractive(on) {
             interactive = on;
             if (!on && dragging >= 0)
                 dragging = -1;
             actor.reactive = on;
-            canvas.invalidate();
+            invalidate();
         },
         getPoints: () => points.map(p => ({ ...p })),
         isDirty,
