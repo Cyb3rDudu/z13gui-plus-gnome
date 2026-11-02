@@ -225,16 +225,44 @@ class Z13Indicator extends PanelMenu.Button {
         this._offline.hide();
         content.add_child(this._offline);
 
+        // ── Tab bar (source: controls.go tabStack overview/power/rgb/system) ──
+        this._pages = new Map();
+        this._tabBtns = new Map();
+        const tabBar = new St.BoxLayout({ style_class: 'z13-tabs' });
+        content.add_child(tabBar);
+        for (const [id, label] of [
+            ['overview', 'Übersicht'],
+            ['power', 'Leistung'],
+            ['rgb', 'RGB'],
+            ['system', 'System'],
+        ]) {
+            const pg = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
+            const btn = new St.Button({
+                label,
+                can_focus: true,
+                x_expand: true,
+                style_class: 'z13-tab',
+            });
+            btn.connect('clicked', () => this._switchTab(id));
+            this._tabBtns.set(id, btn);
+            this._pages.set(id, pg);
+            tabBar.add_child(btn);
+            content.add_child(pg);
+            pg.hide();
+        }
+        const page = id => this._pages.get(id);
+        this._switchTab('overview');
+
         // ── Profil ──
-        content.add_child(sectionTitle('Profil'));
+        page('power').add_child(sectionTitle('Profil'));
         this._profileGroup = makeButtonGroup(
             PROFILES.map(p => ({ value: p, label: p[0].toUpperCase() + p.slice(1) })),
             v => send('profile', { Set: v }));
-        content.add_child(this._profileGroup.actor);
+        page('power').add_child(this._profileGroup.actor);
 
         // ── Lüfter ──
         this._fanSection = sectionTitle('Lüfter');
-        content.add_child(this._fanSection);
+        page('power').add_child(this._fanSection);
         this._fanGroup = makeButtonGroup(
             FAN_PRESETS.map(f => ({ value: f, label: f[0].toUpperCase() + f.slice(1) })),
             v => {
@@ -304,15 +332,15 @@ class Z13Indicator extends PanelMenu.Button {
         this._curveBox.hide();
         fanCol.add_child(this._curveBox);
 
-        content.add_child(fanCol);
+        page('power').add_child(fanCol);
 
         // ── TDP ──
         this._tdpSection = sectionTitle('TDP');
-        content.add_child(this._tdpSection);
+        page('power').add_child(this._tdpSection);
         this._tdpGroup = makeButtonGroup(
             TDP_PRESETS.map(w => ({ value: w, label: `${w}W` })),
             w => send('tdp', { Set: String(w), force: w > TDP_SAFE_W }));
-        content.add_child(this._tdpGroup.actor);
+        page('power').add_child(this._tdpGroup.actor);
 
         // TDP reset (back to profile defaults)
         this._tdpResetBtn = new St.Button({
@@ -322,12 +350,12 @@ class Z13Indicator extends PanelMenu.Button {
             style_class: 'z13-btn z13-mini',
         });
         this._tdpResetBtn.connect('clicked', () => send('tdp-reset', {}));
-        content.add_child(this._tdpResetBtn);
+        page('power').add_child(this._tdpResetBtn);
 
         // PL2 (SPPT short boost) — advanced TDP presets 35–93 W.
         this._pl2Label = new St.Label({ text: 'PL2 (Boost)', style_class: 'z13-name' });
         this._pl2Label.hide();
-        content.add_child(this._pl2Label);
+        page('power').add_child(this._pl2Label);
         this._pl2Group = makeButtonGroup(
             [54, 64, 70, 80, 93].map(w => ({ value: w, label: `${w}W` })),
             w => {
@@ -341,12 +369,12 @@ class Z13Indicator extends PanelMenu.Button {
                 });
             });
         this._pl2Group.actor.hide();
-        content.add_child(this._pl2Group.actor);
+        page('power').add_child(this._pl2Group.actor);
 
         // PL3 (FPPT fast boost)
         this._pl3Label = new St.Label({ text: 'PL3 (Spitzenboost)', style_class: 'z13-name' });
         this._pl3Label.hide();
-        content.add_child(this._pl3Label);
+        page('power').add_child(this._pl3Label);
         this._pl3Group = makeButtonGroup(
             [70, 80, 93].map(w => ({ value: w, label: `${w}W` })),
             w => {
@@ -360,44 +388,44 @@ class Z13Indicator extends PanelMenu.Button {
                 });
             });
         this._pl3Group.actor.hide();
-        content.add_child(this._pl3Group.actor);
+        page('power').add_child(this._pl3Group.actor);
 
         // ── CPU-Boost / Undervolt (requires cpu_power / ryzen_smu) ──
         this._boostSection = sectionTitle('CPU');
-        content.add_child(this._boostSection);
+        page('power').add_child(this._boostSection);
         this._boostGroup = makeButtonGroup(
             [true, false].map(on => ({
                 value: on,
                 label: on ? 'AN' : 'AUS',
             })),
             on => send('cpu-boost', { Set: on ? '1' : '0' }));
-        content.add_child(this._boostGroup.actor);
+        page('power').add_child(this._boostGroup.actor);
 
         // Min CPU frequency presets (derived from cpu_power limits).
         this._cpuMinLabel = new St.Label({ text: 'Min. CPU-Takt', style_class: 'z13-name' });
         this._cpuMinLabel.hide();
-        content.add_child(this._cpuMinLabel);
+        page('power').add_child(this._cpuMinLabel);
         this._cpuMinGroup = makeButtonGroup([], () => {});
         this._cpuMinGroup.actor.hide();
-        content.add_child(this._cpuMinGroup.actor);
+        page('power').add_child(this._cpuMinGroup.actor);
 
         // Energy performance preference (choices from the daemon).
         this._eppLabel = new St.Label({ text: 'Energie-Profil (EPP)', style_class: 'z13-name' });
         this._eppLabel.hide();
-        content.add_child(this._eppLabel);
+        page('power').add_child(this._eppLabel);
         this._eppGroup = makeButtonGroup([], () => {});
         this._eppGroup.actor.hide();
-        content.add_child(this._eppGroup.actor);
+        page('power').add_child(this._eppGroup.actor);
 
         this._uvSection = sectionTitle('Undervolt (Curve Optimizer)');
-        content.add_child(this._uvSection);
+        page('power').add_child(this._uvSection);
         this._uvGroup = makeButtonGroup(
             UV_PRESETS.map(v => ({
                 value: v,
                 label: v === 0 ? 'Stock' : `${v}`,
             })),
             v => send('undervolt', { Set: String(v) }));
-        content.add_child(this._uvGroup.actor);
+        page('power').add_child(this._uvGroup.actor);
         this._uvResetBtn = new St.Button({
             label: 'Undervolt zurücksetzen',
             can_focus: true,
@@ -405,11 +433,11 @@ class Z13Indicator extends PanelMenu.Button {
             style_class: 'z13-btn z13-mini',
         });
         this._uvResetBtn.connect('clicked', () => send('undervolt-reset', {}));
-        content.add_child(this._uvResetBtn);
+        page('power').add_child(this._uvResetBtn);
 
         // ── Beleuchtung ──
         this._lightSection = sectionTitle('Beleuchtung');
-        content.add_child(this._lightSection);
+        page('rgb').add_child(this._lightSection);
         this._lightBox = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
 
         this._modeGroup = makeButtonGroup(
@@ -476,46 +504,46 @@ class Z13Indicator extends PanelMenu.Button {
             v => apply({ brightness: v }));
         this._brightnessRow.add_child(this._brightnessGroup.actor);
         this._lightBox.add_child(this._brightnessRow);
-        content.add_child(this._lightBox);
+        page('rgb').add_child(this._lightBox);
 
         // ── Akku-Limit ──
         this._battSection = sectionTitle('Akku-Limit');
-        content.add_child(this._battSection);
+        page('power').add_child(this._battSection);
         this._battGroup = makeButtonGroup(
             BATTERY_PRESETS.map(p => ({
                 value: p,
                 label: `${{ 100: 'Standard', 80: 'Balanced', 60: 'Max Life' }[p]} ${p}%`,
             })),
             v => send('batterylimit', { Set: String(v) }));
-        content.add_child(this._battGroup.actor);
+        page('power').add_child(this._battGroup.actor);
 
         // ── System (display + boot) ──
-        content.add_child(sectionTitle('System'));
+        page('system').add_child(sectionTitle('System'));
 
         this._refreshGroup = makeButtonGroup(
             REFRESH_RATES.map(hz => ({ value: hz, label: `${hz}Hz` })),
             hz => send('refresh-rate', { Set: String(hz) }));
-        content.add_child(this._refreshGroup.actor);
+        page('system').add_child(this._refreshGroup.actor);
 
         this._odBtn = makeToggleButton('Panel-Overdrive', () => {
             const on = !(this._ext.state?.panel_overdrive > 0);
             send('paneloverdrive', { Set: on ? '1' : '0' });
         });
-        content.add_child(this._odBtn);
+        page('system').add_child(this._odBtn);
 
         this._bootBtn = makeToggleButton('Boot-Sound', () => {
             const on = !(this._ext.state?.boot_sound > 0);
             send('bootsound', { Set: on ? '1' : '0' });
         });
-        content.add_child(this._bootBtn);
+        page('system').add_child(this._bootBtn);
 
         // ── Presets & Automatik ──
         this._presetSection = sectionTitle('Presets');
-        content.add_child(this._presetSection);
+        page('power').add_child(this._presetSection);
         this._presetBox = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
         this._presetSign = '';
         this._presetRows = null;
-        content.add_child(this._presetBox);
+        page('power').add_child(this._presetBox);
 
         // Automation toggle (assignment happens via AC/BAT chips per preset)
         this._autoBtn = new St.Button({
@@ -534,7 +562,7 @@ class Z13Indicator extends PanelMenu.Button {
                 BatPreset: '',
             });
         });
-        content.add_child(this._autoBtn);
+        page('power').add_child(this._autoBtn);
 
         this._saveBtn = new St.Button({
             label: 'Aktuelle Einstellungen als Preset speichern',
@@ -547,7 +575,7 @@ class Z13Indicator extends PanelMenu.Button {
             const name = `Gespeichert ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
             this._ext.send('preset-save', { Name: name });
         });
-        content.add_child(this._saveBtn);
+        page('power').add_child(this._saveBtn);
 
         this._recommendBtn = new St.Button({
             label: 'Empfohlene Presets erstellen',
@@ -558,10 +586,10 @@ class Z13Indicator extends PanelMenu.Button {
         this._recommendBtn.connect('clicked', () =>
             this._ext.send('restore-recommended', {}));
         this._recommendBtn.hide();
-        content.add_child(this._recommendBtn);
+        page('power').add_child(this._recommendBtn);
 
         // ── Telemetrie ──
-        content.add_child(sectionTitle('Telemetrie'));
+        page('overview').add_child(sectionTitle('Telemetrie'));
 
         // Status pill + context strip (mirrors z13gui-plus overview hero)
         const statusRow = new St.BoxLayout({ style_class: 'z13-row z13-status' });
@@ -573,7 +601,7 @@ class Z13Indicator extends PanelMenu.Button {
         });
         statusRow.add_child(this._statusPill);
         statusRow.add_child(this._statusContext);
-        content.add_child(statusRow);
+        page('overview').add_child(statusRow);
 
         this._telemBox = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
         this._telemLabels = new Map();
@@ -608,9 +636,9 @@ class Z13Indicator extends PanelMenu.Button {
             text: '',
             style_class: 'z13-context',
         });
-        content.add_child(this._battDetail);
+        page('overview').add_child(this._battDetail);
         this._battDetail.hide();
-        content.add_child(this._telemBox);
+        page('overview').add_child(this._telemBox);
 
         // Static menu content — no scrolling, the popup sizes itself.
         this.menu.box.add_child(content);
@@ -774,6 +802,19 @@ class Z13Indicator extends PanelMenu.Button {
             // Assigned presets cannot be deleted (daemon policy).
             delBtn.reactive = pol?.ac_preset !== name && pol?.battery_preset !== name;
             delBtn.opacity = delBtn.reactive ? 255 : 96;
+        }
+    }
+
+    /** Switch the visible menu tab (source tabStack). */
+    _switchTab(id) {
+        this._activeTab = id;
+        for (const [tabId, pg] of this._pages) {
+            pg.visible = tabId === id;
+            const btn = this._tabBtns.get(tabId);
+            if (tabId === id)
+                btn.add_style_pseudo_class('active');
+            else
+                btn.remove_style_pseudo_class('active');
         }
     }
 
