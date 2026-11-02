@@ -374,13 +374,18 @@ class Z13Indicator extends PanelMenu.Button {
         this._pl2Group = makeButtonGroup(
             [54, 64, 70, 80, 93].map(w => ({ value: w, label: `${w}W` })),
             w => {
+                // handleTDP defaults missing PL fields to Set — always send
+                // all three so untouched limits survive (advanced-mode logic).
                 const tdp = this._ext.state?.tdp ?? {};
-                const maxW = Math.max(tdp.pl1_spl ?? 45, w, tdp.pl3_fppt ?? 0);
+                const pl1 = tdp.pl1_spl ?? 45;
+                const pl2 = tdp.pl2_sppt || pl1;
+                const pl3 = tdp.pl3_fppt || pl1;
                 send('tdp', {
-                    Set: String(tdp.pl1_spl ?? 45),
-                    PL1: String(tdp.pl1_spl ?? 45),
+                    Set: String(pl1),
+                    PL1: String(pl1),
                     PL2: String(w),
-                    force: maxW > TDP_SAFE_W,
+                    PL3: String(pl3),
+                    force: Math.max(pl1, w, pl3) > TDP_SAFE_W,
                 });
             });
         this._pl2Group.actor.hide();
@@ -394,12 +399,15 @@ class Z13Indicator extends PanelMenu.Button {
             [70, 80, 93].map(w => ({ value: w, label: `${w}W` })),
             w => {
                 const tdp = this._ext.state?.tdp ?? {};
-                const maxW = Math.max(tdp.pl1_spl ?? 45, tdp.pl2_sppt ?? 0, w);
+                const pl1 = tdp.pl1_spl ?? 45;
+                const pl2 = tdp.pl2_sppt || pl1;
+                const pl3 = tdp.pl3_fppt || pl1;
                 send('tdp', {
-                    Set: String(tdp.pl1_spl ?? 45),
-                    PL1: String(tdp.pl1_spl ?? 45),
+                    Set: String(pl1),
+                    PL1: String(pl1),
+                    PL2: String(pl2),
                     PL3: String(w),
-                    force: maxW > TDP_SAFE_W,
+                    force: Math.max(pl1, pl2, w) > TDP_SAFE_W,
                 });
             });
         this._pl3Group.actor.hide();
