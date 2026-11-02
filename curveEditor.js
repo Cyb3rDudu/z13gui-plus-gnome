@@ -81,20 +81,15 @@ export function makeCurveEditor({ width = 380, height = 200, onDirty = null } = 
 
     // Clutter.Canvas is gone in Clutter 18 (GNOME 50): draw into a Cairo
     // ImageSurface and push the pixels through St.ImageContent.set_bytes
-    // (the pattern used by e.g. the AppIndicator extension).
+    // (the pattern used by e.g. the AppIndicator extension). Rendering is
+    // synchronous on invalidate(); content.invalidate() triggers the repaint.
     let imageContent = null;
-    let needsRedraw = true;
-    const invalidate = () => {
-        needsRedraw = true;
-        actor.queue_redraw();
-    };
-    actor.connect('paint', () => {
-        if (!needsRedraw)
-            return;
-        needsRedraw = false;
-
+    const renderSurface = () => {
         const w = Math.max(1, Math.round(actor.width));
         const h = Math.max(1, Math.round(actor.height));
+        if (w < 2 || h < 2)
+            return false;
+
         const surface = new Cairo.ImageSurface(Cairo.Format.ARGB32, w, h);
         const cr = new Cairo.Context(surface);
         draw(cr, w, h);
@@ -109,12 +104,30 @@ export function makeCurveEditor({ width = 380, height = 200, onDirty = null } = 
             actor.set_content(imageContent);
         }
         const backend = global.stage?.context?.get_backend?.();
-        const coglCtx = backend?.get_cogl_context?.() ?? [];
-        imageContent.set_bytes(...(Array.isArray(coglCtx) ? coglCtx : [coglCtx]),
-            GLib.Bytes.new(surface.get_data()),
-            Cogl.PixelFormat.ARGB_8888, w, h, surface.get_stride());
+        const coglCtx = backend?.get_cogl_context?.();
+        // set_bytes gained a leading CoglContext argument in GNOME 48.
+        if (imageContent.set_bytes.length === 6)
+            imageContent.set_bytes(coglCtx ?? null,
+                GLib.Bytes.new(surface.get_data()),
+                Cogl.PixelFormat.ARGB_8888, w, h, surface.get_stride());
+        else
+            imageContent.set_bytes(
+                GLib.Bytes.new(surface.get_data()),
+                Cogl.PixelFormat.ARGB_8888, w, h, surface.get_stride());
+        imageContent.invalidate();
         surface.$dispose();
+        return true;
+    };
+
+    // Render once the actor is allocated; invalidate() re-renders later.
+    let allocated = false;
+    actor.connect('notify::allocation', () => {
+        if (!allocated && renderSurface())
+            allocated = true;
     });
+    const invalidate = () => {
+        renderSurface();
+    };
 
     // ── coordinate mapping (tdp.go) ──
     const tempToX = temp => chartX + (temp - TEMP_MIN) / 70.0 * chartW;
