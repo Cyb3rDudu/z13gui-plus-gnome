@@ -121,6 +121,15 @@ function sectionTitle(text) {
 /**
  * Mutually-exclusive button row. Returns {actor, setActive(value)}.
  */
+// EPP labels (source: controls.go cpuEPPs), German short forms for the menu.
+const EPP_LABELS = {
+    performance: 'Leistung',
+    balance_performance: 'Reaktiv',
+    balance_power: 'Effizient',
+    power: 'Spar',
+    dynamic: 'Auto',
+};
+
 // Undervolt (Curve Optimizer) offsets in millivolts (0 = stock).
 const UV_PRESETS = [0, -5, -10, -15, -20, -25, -30];
 
@@ -335,7 +344,13 @@ class Z13Indicator extends PanelMenu.Button {
         page('power').add_child(fanCol);
 
         // ── TDP ──
-        this._tdpSection = sectionTitle('TDP');
+        this._tdpSection = sectionTitle('TDP — Strombudget');
+        this._tdpHelp = new St.Label({
+            text: 'PL1 = Dauerleistung · PL2 = Boost (~2 Min) · PL3 = Sekunden-Spitzen. Weniger = leiser & kühler.',
+            style_class: 'z13-context z13-help',
+        });
+        this._tdpHelp.hide();
+        page('power').add_child(this._tdpHelp);
         page('power').add_child(this._tdpSection);
         this._tdpGroup = makeButtonGroup(
             TDP_PRESETS.map(w => ({ value: w, label: `${w}W` })),
@@ -353,7 +368,7 @@ class Z13Indicator extends PanelMenu.Button {
         page('power').add_child(this._tdpResetBtn);
 
         // PL2 (SPPT short boost) — advanced TDP presets 35–93 W.
-        this._pl2Label = new St.Label({ text: 'PL2 (Boost)', style_class: 'z13-name' });
+        this._pl2Label = new St.Label({ text: 'PL2 — Boost (kurzzeitig)', style_class: 'z13-name' });
         this._pl2Label.hide();
         page('power').add_child(this._pl2Label);
         this._pl2Group = makeButtonGroup(
@@ -372,7 +387,7 @@ class Z13Indicator extends PanelMenu.Button {
         page('power').add_child(this._pl2Group.actor);
 
         // PL3 (FPPT fast boost)
-        this._pl3Label = new St.Label({ text: 'PL3 (Spitzenboost)', style_class: 'z13-name' });
+        this._pl3Label = new St.Label({ text: 'PL3 — Spitzenboost (Sekunden)', style_class: 'z13-name' });
         this._pl3Label.hide();
         page('power').add_child(this._pl3Label);
         this._pl3Group = makeButtonGroup(
@@ -391,18 +406,30 @@ class Z13Indicator extends PanelMenu.Button {
         page('power').add_child(this._pl3Group.actor);
 
         // ── CPU-Boost / Undervolt (requires cpu_power / ryzen_smu) ──
-        this._boostSection = sectionTitle('CPU');
+        this._boostSection = sectionTitle('CPU-Boost (Turbo)');
+        this._boostHelp = new St.Label({
+            text: 'AUS = Kerne bleiben beim Basistakt (~3 GHz): leiser, kühler, länger Akku — aber spürbar weniger Leistung.',
+            style_class: 'z13-context z13-help',
+        });
+        this._boostHelp.hide();
+        page('power').add_child(this._boostHelp);
         page('power').add_child(this._boostSection);
         this._boostGroup = makeButtonGroup(
             [true, false].map(on => ({
                 value: on,
-                label: on ? 'AN' : 'AUS',
+                label: on ? 'Turbo AN' : 'Turbo AUS',
             })),
             on => send('cpu-boost', { Set: on ? '1' : '0' }));
         page('power').add_child(this._boostGroup.actor);
 
         // Min CPU frequency presets (derived from cpu_power limits).
         this._cpuMinLabel = new St.Label({ text: 'Min. CPU-Takt', style_class: 'z13-name' });
+        this._cpuMinHelp = new St.Label({
+            text: 'Untere Grenze: wie tief die CPU im Leerlauf takten darf. Höher = lauter & heißer im Idle, nie unter X MHz.',
+            style_class: 'z13-context z13-help',
+        });
+        this._cpuMinHelp.hide();
+        page('power').add_child(this._cpuMinHelp);
         this._cpuMinLabel.hide();
         page('power').add_child(this._cpuMinLabel);
         this._cpuMinGroup = makeButtonGroup([], () => {});
@@ -411,6 +438,12 @@ class Z13Indicator extends PanelMenu.Button {
 
         // Energy performance preference (choices from the daemon).
         this._eppLabel = new St.Label({ text: 'Energie-Profil (EPP)', style_class: 'z13-name' });
+        this._eppHelp = new St.Label({
+            text: 'Wie schnell die CPU auf Last reagiert — Leistung = sofort voll, Spar = zäh und genügsam.',
+            style_class: 'z13-context z13-help',
+        });
+        this._eppHelp.hide();
+        page('power').add_child(this._eppHelp);
         this._eppLabel.hide();
         page('power').add_child(this._eppLabel);
         this._eppGroup = makeButtonGroup([], () => {});
@@ -884,6 +917,7 @@ class Z13Indicator extends PanelMenu.Button {
 
         const hasTdp = !!caps.tdp;
         this._tdpSection.visible = hasTdp;
+        this._tdpHelp.visible = hasTdp;
         this._tdpGroup.actor.visible = hasTdp;
         this._tdpResetBtn.visible = hasTdp;
         this._pl2Label.visible = hasTdp;
@@ -900,10 +934,13 @@ class Z13Indicator extends PanelMenu.Button {
         // CPU boost, min frequency, EPP (requires cpu_power state)
         const hasCpu = !!state.cpu_power;
         this._boostSection.visible = hasCpu;
+        this._boostHelp.visible = hasCpu;
         this._boostGroup.actor.visible = hasCpu;
         this._cpuMinLabel.visible = hasCpu;
+        this._cpuMinHelp.visible = hasCpu;
         this._cpuMinGroup.actor.visible = hasCpu;
         this._eppLabel.visible = hasCpu && !!(state.cpu_power.epp_choices?.length);
+        this._eppHelp.visible = this._eppLabel.visible;
         this._eppGroup.actor.visible = this._eppLabel.visible;
         if (hasCpu) {
             this._boostGroup.setActive(state.cpu_power.boost);
@@ -923,7 +960,7 @@ class Z13Indicator extends PanelMenu.Button {
 
             if (cp.epp_choices?.length) {
                 this._eppGroup.rebuild(
-                    cp.epp_choices.map(e => ({ value: e, label: e.toUpperCase() })),
+                    cp.epp_choices.map(e => ({ value: e, label: EPP_LABELS[e] ?? e })),
                     v => send('cpu-epp', { Set: v }));
                 this._eppGroup.setActive(cp.epp);
             }

@@ -133,6 +133,13 @@
     padding: 2px 6px;
 }
 
+/* Help lines under section titles */
+.z13-help {
+    font-size: 0.9em;
+    opacity: 0.7;
+    margin-bottom: 4px;
+}
+
 /* Tab bar */
 .z13-tabs {
     spacing: 4px;
