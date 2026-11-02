@@ -41,6 +41,27 @@ const FAN_CURVES = {
 };
 
 // Mode-dependent lighting sub-sections, mirroring modeVisMap {color1, color2, speed}.
+/** Toggle button "Label: AN/AUS"; state synced via setToggle(). */
+function makeToggleButton(label, onToggle) {
+    const btn = new St.Button({
+        label: `${label}: –`,
+        can_focus: true,
+        x_expand: true,
+        style_class: 'z13-btn',
+    });
+    btn.connect('clicked', onToggle);
+    btn._toggleLabel = label;
+    return btn;
+}
+
+function setToggle(btn, on) {
+    btn.label = `${btn._toggleLabel}: ${on ? 'AN' : 'AUS'}`;
+    if (on)
+        btn.add_style_pseudo_class('active');
+    else
+        btn.remove_style_pseudo_class('active');
+}
+
 const MODE_VIS = {
     static: { color1: true, color2: false, speed: false },
     breathe: { color1: true, color2: true, speed: true },
@@ -76,6 +97,12 @@ function sectionTitle(text) {
 /**
  * Mutually-exclusive button row. Returns {actor, setActive(value)}.
  */
+// Undervolt (Curve Optimizer) offsets in millivolts (0 = stock).
+const UV_PRESETS = [0, -5, -10, -15, -20, -25, -30];
+
+// Fixed eDP-1 refresh rates (z13gui-plus refreshRates).
+const REFRESH_RATES = [60, 180];
+
 function makeButtonGroup(options, onPick, styleClass = 'z13-group') {
     const box = new St.BoxLayout({ style_class: styleClass });
     const buttons = new Map();
@@ -190,6 +217,45 @@ class Z13Indicator extends PanelMenu.Button {
             w => send('tdp', { Set: String(w), force: w > TDP_SAFE_W }));
         content.add_child(this._tdpGroup.actor);
 
+        // TDP reset (back to profile defaults)
+        this._tdpResetBtn = new St.Button({
+            label: 'TDP zurücksetzen',
+            can_focus: true,
+            x_expand: true,
+            style_class: 'z13-btn z13-mini',
+        });
+        this._tdpResetBtn.connect('clicked', () => send('tdp-reset', {}));
+        content.add_child(this._tdpResetBtn);
+
+        // ── CPU-Boost / Undervolt (requires cpu_power / ryzen_smu) ──
+        this._boostSection = sectionTitle('CPU');
+        content.add_child(this._boostSection);
+        this._boostGroup = makeButtonGroup(
+            [true, false].map(on => ({
+                value: on,
+                label: on ? 'AN' : 'AUS',
+            })),
+            on => send('cpu-boost', { Set: on ? '1' : '0' }));
+        content.add_child(this._boostGroup.actor);
+
+        this._uvSection = sectionTitle('Undervolt (Curve Optimizer)');
+        content.add_child(this._uvSection);
+        this._uvGroup = makeButtonGroup(
+            UV_PRESETS.map(v => ({
+                value: v,
+                label: v === 0 ? 'Stock' : `${v}`,
+            })),
+            v => send('undervolt', { Set: String(v) }));
+        content.add_child(this._uvGroup.actor);
+        this._uvResetBtn = new St.Button({
+            label: 'Undervolt zurücksetzen',
+            can_focus: true,
+            x_expand: true,
+            style_class: 'z13-btn z13-mini',
+        });
+        this._uvResetBtn.connect('clicked', () => send('undervolt-reset', {}));
+        content.add_child(this._uvResetBtn);
+
         // ── Beleuchtung ──
         this._lightSection = sectionTitle('Beleuchtung');
         content.add_child(this._lightSection);
@@ -210,7 +276,7 @@ class Z13Indicator extends PanelMenu.Button {
             });
         this._lightBox.add_child(this._modeGroup.actor);
 
-        // Color presets (color1; color2 only used by breathe — skipped in panel UI)
+        // Color presets (color1; color2 only for breathe)
         this._colorRow = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
         this._colorGroup = makeButtonGroup(
             COLOR_PRESETS.map(hex => ({
@@ -222,6 +288,23 @@ class Z13Indicator extends PanelMenu.Button {
             'z13-group z13-colors');
         this._colorRow.add_child(this._colorGroup.actor);
         this._lightBox.add_child(this._colorRow);
+
+        // color2 (breathe second color), same presets
+        this._color2Row = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
+        this._color2Row.add_child(new St.Label({
+            text: '2. Farbe',
+            style_class: 'z13-name',
+        }));
+        this._color2Group = makeButtonGroup(
+            COLOR_PRESETS.map(hex => ({
+                value: hex,
+                label: '●',
+                style: `color: #${hex};`,
+            })),
+            hex => apply({ color2: hex }),
+            'z13-group z13-colors');
+        this._color2Row.add_child(this._color2Group.actor);
+        this._lightBox.add_child(this._color2Row);
 
         this._speedRow = new St.BoxLayout({ vertical: true, style_class: 'z13-col' });
         this._speedGroup = makeButtonGroup(
@@ -254,6 +337,26 @@ class Z13Indicator extends PanelMenu.Button {
             })),
             v => send('batterylimit', { Set: String(v) }));
         content.add_child(this._battGroup.actor);
+
+        // ── System (display + boot) ──
+        content.add_child(sectionTitle('System'));
+
+        this._refreshGroup = makeButtonGroup(
+            REFRESH_RATES.map(hz => ({ value: hz, label: `${hz}Hz` })),
+            hz => send('refresh-rate', { Set: String(hz) }));
+        content.add_child(this._refreshGroup.actor);
+
+        this._odBtn = makeToggleButton('Panel-Overdrive', () => {
+            const on = !(this._ext.state?.panel_overdrive > 0);
+            send('paneloverdrive', { Set: on ? '1' : '0' });
+        });
+        content.add_child(this._odBtn);
+
+        this._bootBtn = makeToggleButton('Boot-Sound', () => {
+            const on = !(this._ext.state?.boot_sound > 0);
+            send('bootsound', { Set: on ? '1' : '0' });
+        });
+        content.add_child(this._bootBtn);
 
         // ── Presets & Automatik ──
         this._presetSection = sectionTitle('Presets');
@@ -447,7 +550,38 @@ class Z13Indicator extends PanelMenu.Button {
                 };
                 delBtn.connect('destroy', connectDestroy);
 
+                // Rename: swaps the apply button for an St.Entry; Enter commits.
+                const renBtn = new St.Button({
+                    label: '✎',
+                    can_focus: true,
+                    style_class: 'z13-btn z13-mini',
+                });
+                renBtn.connect('clicked', () => {
+                    if (row.get_children().includes(renEntry))
+                        return; // already editing
+                    const idx = row.get_children().indexOf(applyBtn);
+                    applyBtn.hide();
+                    row.insert_child_below(renEntry, renBtn);
+                    renEntry.text = name;
+                    renEntry.grab_key_focus();
+                });
+                const renEntry = new St.Entry({
+                    can_focus: true,
+                    x_expand: true,
+                    style_class: 'z13-entry',
+                    hint_text: name,
+                });
+                renEntry.clutter_text.connect('activate', () => {
+                    const newName = renEntry.text.trim();
+                    if (newName && newName !== name)
+                        this._ext.send('preset-rename', { Name: name, Set: newName });
+                    else
+                        this._ext.refreshState(); // rebuilds rows, restores button
+                });
+
                 row.add_child(applyBtn);
+                row.add_child(renEntry);
+                renEntry.hide();
                 row.add_child(acBtn);
                 row.add_child(batBtn);
                 row.add_child(delBtn);
@@ -523,8 +657,24 @@ class Z13Indicator extends PanelMenu.Button {
         const hasTdp = !!caps.tdp;
         this._tdpSection.visible = hasTdp;
         this._tdpGroup.actor.visible = hasTdp;
+        this._tdpResetBtn.visible = hasTdp;
         if (hasTdp && state.tdp_active && state.tdp)
             this._tdpGroup.setActive(state.tdp.pl1_spl);
+
+        // CPU boost (requires cpu_power state from the daemon)
+        const hasCpu = !!state.cpu_power;
+        this._boostSection.visible = hasCpu;
+        this._boostGroup.actor.visible = hasCpu;
+        if (hasCpu)
+            this._boostGroup.setActive(state.cpu_power.boost);
+
+        // Undervolt (requires ryzen_smu)
+        const hasUv = !!state.undervolt_available;
+        this._uvSection.visible = hasUv;
+        this._uvGroup.actor.visible = hasUv;
+        this._uvResetBtn.visible = hasUv;
+        if (hasUv)
+            this._uvGroup.setActive(state.undervolt?.cpu_co ?? 0);
 
         const hasLight = !!(state.device_presence &&
             Object.values(state.device_presence).some(Boolean));
@@ -538,11 +688,14 @@ class Z13Indicator extends PanelMenu.Button {
             // Mode-dependent sub-sections (z13gui-plus modeVisMap).
             const vis = MODE_VIS[activeMode] ?? MODE_VIS.static;
             this._colorRow.visible = vis.color1;
+            this._color2Row.visible = activeMode === 'breathe';
             this._speedRow.visible = vis.speed;
             this._brightnessRow.visible = activeMode !== 'off';
 
             if (lit.color)
                 this._colorGroup.setActive(lit.color.toLowerCase());
+            if (lit.color2)
+                this._color2Group.setActive(lit.color2.toLowerCase());
             this._speedGroup.setActive(lit.speed);
             this._brightnessGroup.setActive(lit.brightness || 3);
         }
@@ -552,6 +705,17 @@ class Z13Indicator extends PanelMenu.Button {
         this._battGroup.actor.visible = hasBatt;
         if (hasBatt)
             this._battGroup.setActive(state.battery_limit || 100);
+
+        // System: refresh rate / panel overdrive / boot sound
+        this._refreshGroup.setActive(state.refresh_rate || 0);
+        const hasOd = !!caps.panel_overdrive;
+        this._odBtn.visible = hasOd;
+        if (hasOd)
+            setToggle(this._odBtn, state.panel_overdrive > 0);
+        const hasBoot = !!caps.boot_sound;
+        this._bootBtn.visible = hasBoot;
+        if (hasBoot)
+            setToggle(this._bootBtn, state.boot_sound > 0);
 
         this._updatePresets(state);
 

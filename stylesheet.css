@@ -126,6 +126,13 @@
     background-color: #e01b24;
 }
 
+/* Inline rename entry in preset rows */
+.z13-entry StEntry, .z13-entry {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+    padding: 2px 6px;
+}
+
 /* Status pill + context strip */
 .z13-status {
     padding: 4px 0 8px 0;
