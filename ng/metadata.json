@@ -1,0 +1,9 @@
+{
+  "uuid": "z13ctl-ng@aic0d3r.local",
+  "name": "Z13 Control NG (z13ctl-plus)",
+  "description": "Next-generation top-bar menu for the ASUS ROG Flow Z13 via the z13ctl-plus daemon. UI derived from wabibito/z13-control v0.1.3 (Apache-2.0).",
+  "version": 1,
+  "version-name": "0.1.0-ng",
+  "shell-version": ["48", "49", "50"],
+  "url": "https://github.com/aic0d3r/z13ctl-plus"
+}
