@@ -50,6 +50,7 @@ const ZONES = [
 const CHARGE_PRESETS = [60, 80, 100];
 const BATTERY_MIN = 40;
 const BATTERY_MAX = 100;
+const UNDVOLT_MIN = -40; // per internal/cli/undervolt.go UVMinCPU (0 = stock)
 
 const FAN_PRESETS = [
     ['auto', 'Auto (firmware)', 'system-run-symbolic'],
@@ -77,6 +78,7 @@ class Z13Indicator extends PanelMenu.Button {
         this._buildTDPSection();
         this._buildFanSection();
         this._buildCPUSection();
+        this._buildUndervoltSection();
         this._buildLightingSection();
         this._buildBatterySection();
         this._buildTelemetrySection();
@@ -179,6 +181,17 @@ class Z13Indicator extends PanelMenu.Button {
             ? 0
             : Math.round(cpu.minLimitKHz + fraction * (cpu.maxLimitKHz - cpu.minLimitKHz));
         this._sendIntent('SetCpuMin', [khz]);
+    }
+
+    // --- Undervolt (AMD Curve Optimizer, gated on undervolt_available) -----
+    _buildUndervoltSection() {
+        this._uvItem = this._submenu('Undervolt', 'battery-good-symbolic');
+        this._uvSlider = this._sliderRow(this._uvItem.menu,
+            'CPU offset', UNDVOLT_MIN, 0, v => `${Math.round(v)} mV`,
+            v => this._sendIntent('SetUndervolt', [Math.round(v)]));
+        this._uvItem.menu.addAction(_('Reset to stock'),
+            () => this._sendIntent('ResetUndervolt', []));
+        this.menu.addMenuItem(this._uvItem);
     }
 
     // --- Lighting -----------------------------------------------------------------
@@ -352,6 +365,11 @@ class Z13Indicator extends PanelMenu.Button {
                 : 0;
             this._setSlider(this._cpuMinSlider, Math.max(0, Math.min(1, minFrac)) * this._cpuMinSlider.max);
         }
+
+        // Undervolt (hidden unless ryzen_smu reports Curve Optimizer support)
+        this._uvItem.visible = f.undervolt;
+        if (f.undervolt && model.undervolt)
+            this._setSlider(this._uvSlider, model.undervolt.cpuCO);
 
         // Lighting: show only existing zones; hide everything without HID devices.
         const anyZone = f.lightingKeyboard || f.lightingLightbar;

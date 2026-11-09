@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import {
     translateIntent, intentSetFanPreset, intentSetLighting,
-    intentSetTDP, UNSUPPORTED_INTENTS, FAN_PRESET_CURVES,
+    intentSetTDP, intentSetUndervolt, UNSUPPORTED_INTENTS, FAN_PRESET_CURVES,
 } from '../ng/intents.js';
 
 test('translateIntent: profile', () => {
@@ -107,4 +107,11 @@ test('intentSetTDP: never emits NaN strings', () => {
     const r = intentSetTDP([NaN, 45, NaN]);
     assert.equal(r.pl2, '45');
     assert.equal(r.pl1, 'NaN'); // caller bug surfaces visibly in daemon error
+});
+
+test('translateIntent: undervolt offset string + reset (range −40…0)', () => {
+    assert.deepEqual(translateIntent('SetUndervolt', [-15]),
+        { cmd: 'undervolt', set: '-15' });
+    assert.deepEqual(intentSetUndervolt(-0.4), { cmd: 'undervolt', set: '0' }); // rounded
+    assert.deepEqual(translateIntent('ResetUndervolt', []), { cmd: 'undervolt-reset' });
 });

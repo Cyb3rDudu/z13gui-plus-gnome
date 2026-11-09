@@ -87,6 +87,15 @@ export function intentSetCpuMinKHz(khz) {
     return { cmd: 'cpu-min', set: String(khz) };
 }
 
+/** Undervolt (Curve Optimizer): CPU offset in mV, −40…0 (0 = stock). */
+export function intentSetUndervolt(cpuCO) {
+    return { cmd: 'undervolt', set: String(Math.round(cpuCO)) };
+}
+
+export function intentResetUndervolt() {
+    return { cmd: 'undervolt-reset' };
+}
+
 /** Power automation: named presets per power source. */
 export function intentSetAutoswitch(enabled, acPreset, batteryPreset) {
     return {
@@ -131,6 +140,8 @@ export function translateIntent(name, args = []) {
     case 'SetCpuEPP': return intentSetCpuEPP(args[0]);
     case 'SetCpuBoost': return intentSetCpuBoost(args[0]);
     case 'SetCpuMin': return intentSetCpuMinKHz(args[0]);
+    case 'SetUndervolt': return intentSetUndervolt(args[0]);
+    case 'ResetUndervolt': return intentResetUndervolt();
     case 'SetAutoswitch': return intentSetAutoswitch(args[0], args[1], args[2]);
     default:
         if (UNSUPPORTED_INTENTS[name])

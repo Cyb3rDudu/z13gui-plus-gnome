@@ -103,3 +103,26 @@ nicht unterstützt (doppelte Panel-Indikatoren, konkurrierende Zustands­schreib
 (Adapter/Seam) → `ng/intents.js` (Übersetzung) + `ng/model.js` (Normalisierung)
 → `ng/socket.js` (Transport, async-only). Reine Module sind node-testbar
 (`node --test tests/*.test.mjs`, 36 Tests).
+
+## Cleanup-Review bei disable (Code-Review, Iteration 5)
+
+Pfad beim Deaktivieren: `extension.disable()` → `backend.destroy()` →
+`indicator.destroy()`.
+
+- `backend.destroy()`: setzt `_destroyed`, beendet die Subscribe-Verbindung
+  (`socket.js` cancel schließt die Connection **und** entfernt den
+  GLib-Reconnect-Timer via `source_remove`), entfernt den eigenen Poll-Timer
+  und ersetzt die Callbacks durch Noops. Idempotent (mehrfacher Aufruf safe).
+- In-Flight-`refresh()` nach destroy: geprüft via `_destroyed` nach dem Await —
+  kein UI-Update mehr nach disable.
+- Offene Einzel-Requests (`request()`) schließen sich im `finally` selbst und
+  sind zusätzlich durch den 2-s-Socket-Timeout begrenzt.
+- UI: keine eigenen Timer; Slider-/Toggle-/Menu-Handler sterben mit dem
+  zerstörten Menü. Keine Signal-Handler an globalen Objekten.
+- `gui-toggle` nach destroy: Callbacks sind Noops → kein Zugriff auf zerstörte
+  Menüs.
+
+## Verify
+
+Ausführbarer Gesamtcheck: `./ng/verify.sh` (Tests, ESM-Syntax, metadata,
+Build). Interaktiver GNOME-Shell-Test bleibt offen (nur mit Rückfrage).
