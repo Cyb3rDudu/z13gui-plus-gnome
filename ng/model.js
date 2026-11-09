@@ -270,6 +270,29 @@ function intOrNull(v) {
     return Number.isFinite(n) ? Math.round(n) : null;
 }
 
+// ---------------------------------------------------------------------------
+// Response interpretation: raw daemon response → { status, model, error }.
+// Pure, so the full error matrix (daemon down, malformed, rejected command,
+// ok with/without state) is unit-testable without a socket.
+// ---------------------------------------------------------------------------
+
+/**
+ * status: 'offline'  — no response object (daemon unreachable)
+ *         'error'    — daemon answered with ok=false
+ *         'rejected' — response unusable (not an object)
+ *         'ok'       — success; model present when a state was included
+ */
+export function interpretResponse(resp) {
+    if (resp == null)
+        return { status: 'offline', model: null, error: null };
+    if (typeof resp !== 'object' || Array.isArray(resp))
+        return { status: 'rejected', model: null, error: 'malformed response' };
+    if (resp.ok !== true)
+        return { status: 'error', model: null,
+            error: typeof resp.error === 'string' && resp.error ? resp.error : 'unknown error' };
+    return { status: 'ok', model: normalizeState(resp.state), error: null };
+}
+
 function hexColor(s) {
     return typeof s === 'string' && /^[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : null;
 }

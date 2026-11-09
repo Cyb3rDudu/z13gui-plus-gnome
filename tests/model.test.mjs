@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import {
     normalizeState, normalizeTelemetry, normalizeFanCurve, normalizeTDP,
-    normalizeLighting, normalizeBattery,
+    normalizeLighting, normalizeBattery, interpretResponse,
     cmdSetProfile, cmdSetTDP, cmdTDPReset, cmdSetFanCurve, cmdFanCurveReset,
     cmdApplyLighting, cmdLightingOff, cmdSetBatteryLimit,
 } from '../ng/model.js';
@@ -213,4 +213,46 @@ test('cmdApplyLighting: full zone with device, off variant', () => {
 
 test('cmdSetBatteryLimit: percent as string', () => {
     assert.deepEqual(cmdSetBatteryLimit(80), { cmd: 'batterylimit', set: '80' });
+});
+
+// --- interpretResponse: full error matrix ----------------------------------
+
+test('interpretResponse: daemon down → offline', () => {
+    const r = interpretResponse(null);
+    assert.deepEqual(r, { status: 'offline', model: null, error: null });
+});
+
+test('interpretResponse: malformed non-object responses → rejected', () => {
+    assert.equal(interpretResponse('ok').status, 'rejected');
+    assert.equal(interpretResponse(42).status, 'rejected');
+    assert.equal(interpretResponse([1, 2]).status, 'rejected');
+});
+
+test('interpretResponse: daemon error with and without message', () => {
+    const r = interpretResponse({ ok: false, error: 'PL1 90W exceeds safe sustained max' });
+    assert.equal(r.status, 'error');
+    assert.equal(r.error, 'PL1 90W exceeds safe sustained max');
+    const bare = interpretResponse({ ok: false });
+    assert.equal(bare.status, 'error');
+    assert.equal(bare.error, 'unknown error');
+    // ok:false with a non-string error must not leak objects to the UI.
+    assert.equal(interpretResponse({ ok: false, error: 7 }).error, 'unknown error');
+});
+
+test('interpretResponse: ok with state yields normalized model', () => {
+    const r = interpretResponse({ ok: true, state: fullState });
+    assert.equal(r.status, 'ok');
+    assert.equal(r.model.profile, 'balanced');
+});
+
+test('interpretResponse: ok without state yields model null, still ok', () => {
+    const r = interpretResponse({ ok: true });
+    assert.equal(r.status, 'ok');
+    assert.equal(r.model, null);
+});
+
+test('interpretResponse: ok with garbage state degrades, never throws', () => {
+    const r = interpretResponse({ ok: true, state: 'nonsense' });
+    assert.equal(r.status, 'ok');
+    assert.equal(r.model, null);
 });

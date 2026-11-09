@@ -45,3 +45,61 @@ Undervolt: via `undervolt_available`.
 `npu_available`, `cpu_clock_mhz`, `gpu_clock_mhz`, `apu_power_w`,
 `apu_power_available`, `gpu_power_w`. Nullwerte = nicht verfügbar; die
 `*_available`-Flags unterscheiden „echte 0“ von „nicht lesbar“.
+
+---
+
+# Z13 Control NG — Status, Build & Installation
+
+Branch `feat/z13-control-ng` · UUID `z13ctl-ng@aic0d3r.local` · UI-Basis: wabibito/z13-control v0.1.3 (Apache-2.0)
+
+## Build & Installation
+
+```sh
+./ng/build.sh          # baut dist/z13ctl-ng@aic0d3r.local.zip (flaches Bundle)
+cd ~/.local/share/gnome-shell/extensions/
+mkdir -p z13ctl-ng@aic0d3r.local && cd z13ctl-ng@aic0d3r.local
+unzip ~/Code/z13-gnome-extension/dist/z13ctl-ng@aic0d3r.local.zip
+gnome-extensions enable z13ctl-ng@aic0d3r.local   # ggf. nach Abmeldung/Neustart der Shell
+```
+
+Voraussetzung: der z13ctl-plus-Dienst läuft und lauscht auf
+`$XDG_RUNTIME_DIR/z13ctl-plus/z13ctl-plus.sock`. Ohne Daemon zeigt die
+Extension einen Offline-Zustand, blockiert aber nie.
+
+**Parallelinstallation** zur Alt-Extension (`z13ctl@aic0d3r.local`) ist wegen
+der getrennten UUID möglich; gleichzeitige Aktivierung beider Varianten wird
+nicht unterstützt (doppelte Panel-Indikatoren, konkurrierende Zustands­schreib­vorgänge).
+
+## Unterstützt / Nicht unterstützt / Ungetestet
+
+### Unterstützt (implementiert, gegen Daemon-Quellcode verifiziert, ohne Hardware-Test)
+| Funktion | Backend-Cmds | Tests |
+|---|---|---|
+| Profile (quiet/balanced/performance) | `profile` | intents ✔ |
+| TDP PL1/PL2/PL3 (5–75 W safe, bis 93 W mit force) + Reset | `tdp`, `tdp-reset` | intents ✔ |
+| Lüfter: Presets auto/balanced/turbo + Reset | `fancurve`, `fancurve-reset` | intents ✔ |
+| Beleuchtung: Zonen (keyboard/lightbar), Modus, Speed, Helligkeit, Farben, an/aus | `apply`, `off`, `brightness` | intents/model ✔ |
+| Akkulimit 40–100 % | `batterylimit` | intents ✔ |
+| CPU-Policy: EPP, Boost, Mindestfrequenz | `cpu-epp`, `cpu-boost`, `cpu-min` | intents ✔ |
+| Basis-Telemetrie (CPU/GPU-Temp, Lüfter, Load, Akku) mit Verfügbarkeits-Flags | `get-state` | model ✔ |
+| Live-Updates + Reconnect + gui-toggle (debounced) | `subscribe` | (Transport aus z13client.js, im Alt-Betrieb erprobt) |
+| Capability-Gating (Sektionen verschwinden ohne Hardware) | `capabilities`, `device_presence`, `cpu_power`, `undervolt_available` | model ✔ |
+
+### Nicht unterstützt (bewusst nicht eingebaut — kein Backend in z13ctl-plus)
+- GPU-Power-Mode (SetGpu), per-App-GPU-Statistik (GpuApps), Alarme (SetAlerts)
+- z13-control-Update/Install-Funktionen (Auftragsregel)
+- Upstream-Fan-Presets „silent/aggressive“ (Kurven nicht verifizierbar)
+
+### Noch ungetestet / offen
+- **Interaktiver GNOME-Shell-Test** (Menü öffnen, Regler bedienen, Reconnect
+  bei Daemon-Restart) — bewusst nicht ohne Rückfrage durchgeführt.
+- Undervolt-, Preset-/Autoswitch- (power-policy) UI: Backend-Intents existieren
+  (`undervolt`, `preset-*`, `power-policy-set`), UI noch nicht portiert.
+- Upstream-Feinwidgets (Telemetrie-Ringe, Fan-Curve-Editor, Cairo-Karten) —
+  NG nutzt bislang einfachere PopupMenu-Elemente.
+
+## Architektur
+`ng/extension.js` (Lifecycle) → `ng/ui.js` (Model+Intents) → `ng/backend.js`
+(Adapter/Seam) → `ng/intents.js` (Übersetzung) + `ng/model.js` (Normalisierung)
+→ `ng/socket.js` (Transport, async-only). Reine Module sind node-testbar
+(`node --test tests/*.test.mjs`, 36 Tests).

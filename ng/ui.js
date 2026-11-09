@@ -76,6 +76,7 @@ class Z13Indicator extends PanelMenu.Button {
         this._buildProfileSection();
         this._buildTDPSection();
         this._buildFanSection();
+        this._buildCPUSection();
         this._buildLightingSection();
         this._buildBatterySection();
         this._buildTelemetrySection();
@@ -145,6 +146,39 @@ class Z13Indicator extends PanelMenu.Button {
             visible: false,
         });
         this.menu.addMenuItem(this._fanItem);
+    }
+
+    // --- CPU policy (amd-pstate: EPP, boost, minimum frequency) --------------
+    _buildCPUSection() {
+        this._cpuItem = this._submenu('CPU policy', 'utilities-system-monitor-symbolic');
+
+        // EPP choices come from state.cpu_power.epp_choices at runtime;
+        // these are only fallback labels for common values.
+        this._eppItem = this._submenu('Energy preference', 'energy-symbolic');
+        this._eppButtons = new Map();
+        this._cpuItem.menu.addMenuItem(this._eppItem);
+
+        this._cpuBoost = new PopupMenu.PopupSwitchMenuItem(_('CPU boost'), true);
+        this._cpuBoost.connect('toggled', (_item, on) =>
+            this._sendIntent('SetCpuBoost', [on]));
+        this._cpuItem.menu.addMenuItem(this._cpuBoost);
+
+        this._cpuMinSlider = this._sliderRow(this._cpuItem.menu,
+            'Minimum frequency', 0, 1, v => `${Math.round(v * 100)}%`,
+            v => this._commitCPUMin(v));
+        this.menu.addMenuItem(this._cpuItem);
+    }
+
+    _commitCPUMin(fraction) {
+        const cpu = this._model?.cpuPower;
+        if (!cpu || !cpu.maxLimitKHz)
+            return;
+        // The daemon expects kHz between min_limit_khz and max_limit_khz;
+        // 0 clears the floor (leave it to the governor).
+        const khz = fraction < 0.01
+            ? 0
+            : Math.round(cpu.minLimitKHz + fraction * (cpu.maxLimitKHz - cpu.minLimitKHz));
+        this._sendIntent('SetCpuMin', [khz]);
     }
 
     // --- Lighting -----------------------------------------------------------------
@@ -291,6 +325,33 @@ class Z13Indicator extends PanelMenu.Button {
         this._fanSafety.visible = f.fanCurve && model.fanCurve?.safetyActive === true;
         this._fanSafety.text = model.fanCurve?.safetyActive
             ? _('Safety curve active (high power limits)') : '';
+
+        // CPU policy (whole section needs the cpu_power control)
+        this._cpuItem.visible = f.cpuPower;
+        if (f.cpuPower && model.cpuPower) {
+            const cpu = model.cpuPower;
+            // Rebuild the EPP choices when the daemon's list changes.
+            const choicesKey = cpu.eppChoices.join(',');
+            if (choicesKey !== this._eppKey) {
+                this._eppKey = choicesKey;
+                this._eppItem.menu.removeAll();
+                this._eppButtons.clear();
+                for (const choice of (cpu.eppChoices.length ? cpu.eppChoices : [cpu.epp].filter(Boolean))) {
+                    const item = this._eppItem.menu.addAction(_(choice),
+                        () => this._sendIntent('SetCpuEPP', [choice]));
+                    this._eppButtons.set(choice, item);
+                }
+            }
+            for (const [choice, item] of this._eppButtons)
+                item.setOrnament(choice === cpu.epp
+                    ? PopupMenu.Ornament.DOT : PopupMenu.Ornament.NONE);
+            if (this._cpuBoost.state !== cpu.boost)
+                this._cpuBoost.setToggleState(cpu.boost);
+            const minFrac = cpu.maxLimitKHz
+                ? (cpu.minFrequencyKHz - cpu.minLimitKHz) / (cpu.maxLimitKHz - cpu.minLimitKHz)
+                : 0;
+            this._setSlider(this._cpuMinSlider, Math.max(0, Math.min(1, minFrac)) * this._cpuMinSlider.max);
+        }
 
         // Lighting: show only existing zones; hide everything without HID devices.
         const anyZone = f.lightingKeyboard || f.lightingLightbar;

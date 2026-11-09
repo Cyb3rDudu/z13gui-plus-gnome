@@ -11,7 +11,7 @@
 import GLib from 'gi://GLib';
 
 import { request, subscribe } from './socket.js';
-import { normalizeState } from './model.js';
+import { interpretResponse } from './model.js';
 import { translateIntent } from './intents.js';
 
 export class Z13Backend {
@@ -60,12 +60,10 @@ export class Z13Backend {
         this._inFlight = true;
         let model = null;
         try {
-            const resp = await request({ cmd: 'get-state' });
-            if (resp) {
-                if (!resp.ok)
-                    throw new Error(resp.error || 'get-state failed');
-                model = normalizeState(resp.state);
-            }
+            const r = interpretResponse(await request({ cmd: 'get-state' }));
+            if (r.status === 'error')
+                throw new Error(r.error);
+            model = r.model;
         } catch (e) {
             console.warn(`[z13-ng] get-state failed: ${e.message}`);
         }
