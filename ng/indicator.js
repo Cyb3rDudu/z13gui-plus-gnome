@@ -66,7 +66,7 @@ export const Z13Indicator = GObject.registerClass(
 class Z13Indicator extends PanelMenu.Button {
     /** @param {object} api { sendIntent(name,args), onMenuOpen(open) } */
     _init(api) {
-        super._init(0.5, 'Z13 Control NG');
+        super._init(0.5, 'z13gui-plus-gnome');
         this._api = api;
         this._state = null;      // normalized model (ng/model.js)
         this._online = false;
@@ -118,7 +118,7 @@ class Z13Indicator extends PanelMenu.Button {
         }
         const heroText = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL,
             style_class: 'z13-hero-text', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-        this._statsTitle = new St.Label({text: 'Z13 Control NG', style_class: 'z13-stats-title'});
+        this._statsTitle = new St.Label({text: 'z13gui-plus-gnome', style_class: 'z13-stats-title'});
         const pillRow = new St.BoxLayout({style_class: 'z13-pill-row'});
         this._profilePill = new St.BoxLayout({style_class: 'z13-pill'});
         this._profilePillIcon = new St.Icon({icon_name: PROFILE_ICONS.balanced,

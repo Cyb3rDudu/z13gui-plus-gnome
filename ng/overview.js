@@ -29,10 +29,10 @@ export const DEFAULT_LAYOUT = ['temp', 'power', 'fans', 'battery', 'cpu', 'gpu',
 // kind -> {icon, caption, read(model) -> [value, fraction|null, level, detail]}
 export const TILE_KINDS = {
     temp: {
-        icon: 'power-profile-performance-symbolic', caption: 'CPU temp',
+        icon: 'power-profile-performance-symbolic', caption: 'CPU temp (Tctl)',
         read: m => [tempText(m.telemetry.cpuTemp), ratio(m.telemetry.cpuTemp ?? 0, TEMP_MAX),
             tempLevel(m.telemetry.cpuTemp),
-            joined(has(m.telemetry.gpuTemp) ? `GPU ${tempText(m.telemetry.gpuTemp)}` : '')],
+            joined(has(m.telemetry.gpuTemp) ? `GPU ${tempText(m.telemetry.gpuTemp)}` : '', 'k10temp Tctl')],
     },
     power: {
         icon: speedIcon, caption: 'Package power',

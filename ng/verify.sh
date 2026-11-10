@@ -21,7 +21,7 @@ echo "== build bundle =="
 ./ng/build.sh >/dev/null
 # Bundle must contain exactly the runtime files (no dev files, no upstream copy).
 EXPECTED='ATTRIBUTION.md backend.js extension.js framing.js indicator.js intents.js metadata.json model.js overview.js sleep.js socket.js stylesheet.css widgets.js'
-ACTUAL=$(unzip -Z1 "dist/z13ctl-ng@aic0d3r.local.zip" | sort)
+ACTUAL=$(unzip -Z1 "dist/z13gui-plus-gnome@aic0d3r.local.zip" | sort)
 if [ "$ACTUAL" != "$(echo "$EXPECTED" | tr ' ' '\n' | sort)" ]; then
     echo "bundle content mismatch:"; diff <(echo "$EXPECTED" | tr ' ' '\n' | sort) <(echo "$ACTUAL")
     exit 1

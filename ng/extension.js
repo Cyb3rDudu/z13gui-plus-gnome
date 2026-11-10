@@ -24,7 +24,7 @@ export default class Z13NGExtension extends Extension {
             sendIntent: (name, args) => this._sendIntent(name, args),
             onMenuOpen: open => this._backend?.setMenuOpen(open),
         });
-        Main.panel.addToStatusArea('z13ctl-ng', this._indicator);
+        Main.panel.addToStatusArea('z13gui-plus-gnome', this._indicator);
 
         this._backend = new Z13Backend({
             onModel: model => {
