@@ -46,6 +46,12 @@ const GPU_APPS_SHOWN = 5;   // upstream: rows in the GPU apps card
 let ACCENT = null;          // upstream: accent override applied via setAccent()
 export function setAccent(hex) { ACCENT = hex; }
 const CARDS = {gpu_apps: 'Using the GPU', sensors: 'Other sensors'}; // upstream card titles
+// Upstream helper (lived outside the extracted range): tint a checked chip
+// with the accent, if one is set.
+function styleChecked(actor, on) {
+    actor.set_style(on && ACCENT ? `background-color: #${ACCENT}; color: #ffffff;` : null);
+}
+
 const COLORS = ['ff0030', 'ff0000', 'ff6000', 'ffd000', '00ff00', '00ffff',
     '0080ff', '0000ff', '8000ff', 'ff00ff', 'ffffff']; // upstream palette
 const title = s => s.charAt(0).toUpperCase() + s.slice(1);
