@@ -108,15 +108,21 @@ export function normalizeLighting(lighting, devices) {
     return { base, zones };
 }
 
+// Valid Aura values, per z13ctl-plus internal/aura/modes.go.
+const LightingModes = ['static', 'breathe', 'cycle', 'rainbow', 'strobe'];
+const LightingSpeeds = ['slow', 'normal', 'fast'];
+
 function pickLighting(l) {
     if (!l || typeof l !== 'object')
         return { enabled: false, mode: 'static', color: 'ffffff', color2: 'ffffff', speed: 'normal', brightness: 0 };
+    // The daemon rejects unknown/empty mode+speed strings on `apply`, and a
+    // fresh daemon state can carry empty fields — fall back to valid values.
     return {
         enabled: l.enabled === true,
-        mode: typeof l.mode === 'string' ? l.mode : 'static',
+        mode: LightingModes.includes(l.mode) ? l.mode : 'static',
         color: hexColor(l.color) ?? 'ffffff',
         color2: hexColor(l.color2) ?? 'ffffff',
-        speed: typeof l.speed === 'string' ? l.speed : 'normal',
+        speed: LightingSpeeds.includes(l.speed) ? l.speed : 'normal',
         brightness: clampInt(l.brightness, 0, 3, 0),
     };
 }

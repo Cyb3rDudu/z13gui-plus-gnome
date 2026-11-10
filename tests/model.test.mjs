@@ -268,3 +268,15 @@ test('normalizeState: powerPolicy + raw firmware fields', () => {
     assert.equal(normalizeState({}).powerPolicy, null);
     assert.equal(normalizeState({}).raw.boot_sound, null);
 });
+
+test('normalizeLighting: empty/garbage mode+speed fall back to daemon-valid values', () => {
+    const { base } = normalizeLighting(
+        { enabled: true, mode: '', color: '', color2: '', speed: '', brightness: 1 }, {});
+    assert.equal(base.mode, 'static');
+    assert.equal(base.speed, 'normal');
+    assert.equal(base.color, 'ffffff');
+    // unknown strings also degrade instead of reaching the daemon
+    const { base: bad } = normalizeLighting({ mode: 'disco', speed: 'warp' }, {});
+    assert.equal(bad.mode, 'static');
+    assert.equal(bad.speed, 'normal');
+});
