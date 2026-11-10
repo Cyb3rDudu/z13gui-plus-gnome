@@ -31,9 +31,9 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {
-    SliderItem, Chips, ChipsItem, SwatchesItem, Ring, Tile, SensorsCard,
+    SliderItem, Chips, ChipsItem, SwatchesItem, Ring, Tile,
     IconPicker, FanCurveArea, LightPreview, heading, grid, plain,
-    fanIcon, cpuIcon, themedIcon, title, fmt, has, joined, mhzText,
+    fanIcon, title, fmt, has, mhzText,
 } from './widgets.js';
 import { DEFAULT_LAYOUT, TILE_KINDS, drawable, readTile, tileCaption,
     tileIcon, npuPresent, tempLevel, TEMP_MAX, POWER_MAX } from './overview.js';
