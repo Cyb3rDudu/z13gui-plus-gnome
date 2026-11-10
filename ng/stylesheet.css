@@ -3,6 +3,12 @@
 .z13-panel-label {
   font-feature-settings: "tnum";
   padding-left: 4px;
+  /* Fixed slot: the ✕ offline marker (or any text) never shifts the logo. */
+  min-width: 16px;
+}
+
+.z13-logo {
+  icon-size: 22px;
 }
 
 .z13-panel-label.hot {
@@ -50,7 +56,11 @@
 }
 
 .z13-ring-small .z13-ring-value {
-  font-size: 1.15em;
+  font-size: 0.95em;
+}
+
+.z13-ring-small .z13-ring-caption {
+  font-size: 0.62em;
 }
 
 .z13-ring-area {
@@ -78,7 +88,7 @@
 }
 
 .z13-ring-caption {
-  font-size: 0.7em;
+  font-size: 0.65em;
   opacity: 0.7;
 }
 
