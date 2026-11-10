@@ -18,8 +18,12 @@ const MAX_LINE_BYTES = 1024 * 1024; // 1 MiB — a get-state reply is a few KiB
 export class LineAssembler {
     constructor({ maxBytes = MAX_LINE_BYTES } = {}) {
         this._maxBytes = maxBytes;
+        // GJS's TextDecoder does not implement the `stream` option, so we
+        // buffer raw bytes and only decode *complete* lines — a code point
+        // split across chunks stays intact because its line is not decoded
+        // until its terminating newline has arrived.
         this._decoder = new TextDecoder('utf-8', { fatal: false });
-        this._buf = '';
+        this._buf = new Uint8Array(0);
     }
 
     /** @returns {string[]} complete newline-terminated lines */
@@ -28,29 +32,33 @@ export class LineAssembler {
             ? new TextEncoder().encode(chunk) : chunk;
         if (bytes.length > this._maxBytes)
             throw new FramingError(`chunk of ${bytes.length} bytes exceeds limit ${this._maxBytes}`);
-        this._buf += this._decoder.decode(bytes, { stream: true });
+        if (this._buf.length + bytes.length > this._maxBytes)
+            throw new FramingError(`line exceeds ${this._maxBytes} bytes`);
+        const merged = new Uint8Array(this._buf.length + bytes.length);
+        merged.set(this._buf, 0);
+        merged.set(bytes, this._buf.length);
+        this._buf = merged;
         return this._drain();
     }
 
-    /** EOF: flush the decoder and reject a truncated final line. */
+    /** EOF: reject a truncated final line (bytes without a newline). */
     finish() {
-        const tail = this._decoder.decode();
-        this._buf += tail;
         const lines = this._drain();
-        if (this._buf !== '')
+        if (this._buf.length !== 0)
             throw new FramingError(`EOF inside a line: ${this._buf.length} bytes without newline`);
         return lines;
     }
 
     _drain() {
         const out = [];
-        let nl;
-        while ((nl = this._buf.indexOf('\n')) >= 0) {
-            out.push(this._buf.slice(0, nl));
-            this._buf = this._buf.slice(nl + 1);
+        let start = 0;
+        for (let i = 0; i < this._buf.length; i++) {
+            if (this._buf[i] === 0x0a) {
+                out.push(this._decoder.decode(this._buf.subarray(start, i)));
+                start = i + 1;
+            }
         }
-        if (this._buf.length > this._maxBytes)
-            throw new FramingError(`line exceeds ${this._maxBytes} bytes`);
+        this._buf = this._buf.slice(start);
         return out;
     }
 }
