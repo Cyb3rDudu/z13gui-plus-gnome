@@ -23,6 +23,7 @@ export default class Z13NGExtension extends Extension {
         this._indicator = new Z13Indicator({
             sendIntent: (name, args) => this._sendIntent(name, args),
             onMenuOpen: open => this._backend?.setMenuOpen(open),
+            extensionPath: this.path,
         });
         Main.panel.addToStatusArea('z13gui-plus-gnome', this._indicator);
 

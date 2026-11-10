@@ -1,34 +1,30 @@
 #!/usr/bin/env bash
-# Build the Z13 Control NG extension bundle (z13gui-plus-gnome@aic0d3r.local).
+# Build the z13gui-plus-gnome extension bundle.
 #
-# Produces dist/z13gui-plus-gnome@aic0d3r.local.zip containing exactly the files a
-# GNOME Shell extension needs (no dev files, no upstream reference copy).
+# Produces dist/z13gui-plus-gnome@aic0d3r.local.zip with the runtime files at
+# the top level of the extension dir and the logo assets under assets/.
 #
-# Install: unzip into ~/.local/share/gnome-shell/extensions/ and enable via
-# the Extensions app or `gnome-extensions enable z13gui-plus-gnome@aic0d3r.local`.
+# Install: unzip into ~/.local/share/gnome-shell/extensions/<uuid>/ and enable
+# via the Extensions app or `gnome-extensions enable z13gui-plus-gnome@aic0d3r.local`.
 set -euo pipefail
 
-cd "$(dirname "$0")/.."   # repo root; files are zipped flat into the bundle
+cd "$(dirname "$0")/.."
 UUID='z13gui-plus-gnome@aic0d3r.local'
 OUT="dist/${UUID}.zip"
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
 
-mkdir -p dist
+mkdir -p "$STAGE/assets" dist
 rm -f "$OUT"
 
-# -j: junk paths — GNOME expects the files at the top level of the extension dir.
-zip -q -j "$OUT" \
-    ng/extension.js \
-    ng/indicator.js \
-    ng/widgets.js \
-    ng/overview.js \
-    ng/sleep.js \
-    ng/backend.js \
-    ng/intents.js \
-    ng/model.js \
-    ng/socket.js \
-    ng/framing.js \
-    ng/stylesheet.css \
-    ng/metadata.json \
-    ng/ATTRIBUTION.md
+for f in extension.js indicator.js widgets.js overview.js sleep.js \
+         backend.js intents.js model.js socket.js framing.js \
+         stylesheet.css metadata.json ATTRIBUTION.md; do
+    cp "ng/$f" "$STAGE/$f"
+done
+cp ng/assets/rog-black.png ng/assets/rog-white.png "$STAGE/assets/"
 
-echo "built $OUT"unzip -l "$OUT"
+(cd "$STAGE" && zip -q -r "$OLDPWD/$OUT" .)
+
+echo "built $OUT"
+unzip -l "$OUT"

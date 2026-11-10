@@ -76,12 +76,24 @@ class Z13Indicator extends PanelMenu.Button {
         this._cancellable = new Gio.Cancellable(); // display-config reads
 
         const box = new St.BoxLayout({style_class: 'panel-status-menu-box'});
-        this._icon = new St.Icon({icon_name: PROFILE_ICONS.balanced, style_class: 'system-status-icon'});
+        // ROG logo in the panel (like the old extension): the label only
+        // carries the offline ✕ marker.
+        const iconFile = Gio.File.new_for_path(
+            `${api.extensionPath}/assets/rog-${St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_LIGHT ? 'black' : 'white'}.png`);
+        this._logo = new St.Icon({
+            gicon: new Gio.FileIcon({file: iconFile}),
+            style_class: 'z13-logo',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
         this._panelLabel = new St.Label({text: '', y_align: Clutter.ActorAlign.CENTER,
             style_class: 'z13-panel-label'});
-        box.add_child(this._icon);
+        box.add_child(this._logo);
         box.add_child(this._panelLabel);
         this.add_child(box);
+        this._settingsId = St.Settings.get().connect('notify::color-scheme', () => {
+            this._logo.gicon = new Gio.FileIcon({file: Gio.File.new_for_path(
+                `${api.extensionPath}/assets/rog-${St.Settings.get().color_scheme === St.SystemColorScheme.PREFER_LIGHT ? 'black' : 'white'}.png`)});
+        });
 
         this._buildMenu();
         this._render();
@@ -604,8 +616,7 @@ class Z13Indicator extends PanelMenu.Button {
         this._profilePill.visible = this._statsPower.visible = online;
         this._syncLayout();
         if (!online) {
-            this._icon.icon_name = 'dialog-warning-symbolic';
-            this._panelLabel.text = '';
+            this._panelLabel.text = '✕';
             this._panelLabel.remove_style_class_name('hot');
             return;
         }
@@ -613,7 +624,6 @@ class Z13Indicator extends PanelMenu.Button {
         this._syncing = true;
         try {
             const f = s.features;
-            this._icon.icon_name = PROFILE_ICONS[s.profile] ?? PROFILE_ICONS.balanced;
             this._profilePillIcon.icon_name = PROFILE_ICONS[s.profile] ?? PROFILE_ICONS.balanced;
             this._profilePillLabel.text = s.profile ? title(s.profile) : '—';
             this._profilePicker.visible = f.profile;
@@ -836,11 +846,7 @@ class Z13Indicator extends PanelMenu.Button {
         pwr.set(has(t.apuPowerW) ? t.apuPowerW / POWER_MAX : 0, 0);
         this._statsPower.text = `${fmt(t.apuPowerW, ' W', 1)} package power`
             + (t.gpuPowerW != null ? ` · ${fmt(t.gpuPowerW, ' W', 1)} GPU` : '');
-        this._panelLabel.text = has(t.cpuTemp) ? `${Math.round(t.cpuTemp)}°` : '';
-        if (tempLevel(t.cpuTemp) === 2)
-            this._panelLabel.add_style_class_name('hot');
-        else
-            this._panelLabel.remove_style_class_name('hot');
+        this._panelLabel.text = '';
         this._fanCurve.setTemp(has(t.cpuTemp) ? t.cpuTemp : null);
         for (const [key, tile] of this._tiles)
             tile.set(...readTile(key, s));
@@ -859,5 +865,9 @@ class Z13Indicator extends PanelMenu.Button {
     _onDestroy() {
         this._cancellable.cancel();
         this._sleep?.disconnect();
+        if (this._settingsId) {
+            St.Settings.get().disconnect(this._settingsId);
+            this._settingsId = 0;
+        }
     }
 });
