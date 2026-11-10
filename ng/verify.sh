@@ -19,6 +19,13 @@ python3 -c "import json; json.load(open('ng/metadata.json')); print('  ok metada
 
 echo "== build bundle =="
 ./ng/build.sh >/dev/null
-unzip -l "dist/z13ctl-ng@aic0d3r.local.zip" | tail -1
+# Bundle must contain exactly the runtime files (no dev files, no upstream copy).
+EXPECTED='ATTRIBUTION.md backend.js extension.js framing.js indicator.js intents.js metadata.json model.js overview.js sleep.js socket.js stylesheet.css widgets.js'
+ACTUAL=$(unzip -Z1 "dist/z13ctl-ng@aic0d3r.local.zip" | sort)
+if [ "$ACTUAL" != "$(echo "$EXPECTED" | tr ' ' '\n' | sort)" ]; then
+    echo "bundle content mismatch:"; diff <(echo "$EXPECTED" | tr ' ' '\n' | sort) <(echo "$ACTUAL")
+    exit 1
+fi
+echo "  bundle contains exactly the $(echo "$EXPECTED" | wc -w) runtime files"
 
 echo "ALL CHECKS GREEN"

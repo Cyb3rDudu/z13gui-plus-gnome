@@ -168,3 +168,39 @@ Status-Spalte: ✅ portiert · 🖥 Desktop-Schnittstelle · ❌ nicht unterstü
 - `GetState`/`GetTelemetry`/`StateChanged` → Backend: `update(model)`/`setOffline()` + Poll
 - `this._syncing`-Muster (UI-Update löst keine Schreibaktion aus) bleibt erhalten
 - Fehler aus `_call` (Main.notifyError) → onError der Extension (sichtbar)
+
+---
+
+# Finale Feature-Matrix vs. Upstream (Runde 2, Abschlussstand)
+
+Legende: ✅ portiert (Produktivcode, gegen Daemon-Quelle verifiziert, Unit-getestet soweit ohne GNOME-Runtime möglich) · 🖥 Desktop-Schnittstelle · ❌ nicht unterstützt (kein Plus-Backend, bewusst nicht angeboten) · ⏳ offen
+
+| Upstream-Bereich | Status | NG |
+|---|---|---|
+| Hero-Ringe (CPU/APU/GPU) + Paketleistung | ✅ | Mittelring = Paketleistung (kein zweiter Paket-Sensor im Plus-Dienst) |
+| Overview-Tiles temp/power/fans/battery/cpu/gpu/npu | ✅ | ng/overview.js, Daten aus Plus-Telemetrie |
+| Tiles memory/gpu_mem/model_room/sensors/gpu_apps | ❌ | keine Datenquelle im Plus-Dienst |
+| Profile | ✅ | quiet/balanced/performance |
+| Power/TDP (Presets, geordnete Slider, Warnung) | ✅ | + force jenseits 75 W PL1 (Plus-Funktion) |
+| CPU (EPP/Boost/Min-Takt/Firmware-Reset) | ✅ | Min-Takt ohne Max-Slider (Plus kennt keine Max-Grenze) |
+| GPU-Modus | ❌ | kein Backend |
+| Undervolt (Curve Optimizer) | ✅ | Plus-exklusiv, −40…0 mV, `undervolt_available`-gegate |
+| Fans (Kurve, Presets, Sicherheitskurve) | ✅ | Presets auto/balanced/turbo; Sicherheitskurve sichtbar im Menü |
+| Lighting (Zonen/Modi/Farben/Speed/Helligkeit/Preview) | ✅ | Zonen nach `device_presence` |
+| Lighting-Automatik (Akku/Idle/Detach) | ❌ | kein Backend |
+| Battery-Limit | ✅ | 40–100 % |
+| Auto-Switch | ✅ | power-policy-set mit Preset-Chips |
+| Sleep/Blank/Keep-awake | 🖥 | GSettings (SleepSettings unverändert portiert) |
+| System: Boot-Sound, Panel-Overdrive | ✅ | capability-gegate Toggles |
+| System: Overdrive-aus-bei-Akku, FlickerFix, Alerts | ❌ | kein Backend |
+| Tablet-Modus (Detach/Folio) | ⏳ | Plus hat tablet-settings-set; UI nicht portiert |
+| Touchpad (Folio/Maus) | ⏳ | Teil von tablet-settings; offen |
+| Refresh-Rate eDP | 🖥✅ | Mutter DisplayConfig unverändert portiert |
+| Footer (App öffnen/Customize/Beenden/Update) | ❌ | bewusst: kein z13-control-Dienst, kein Installer |
+| gui-toggle (Armoury-Taste) | ✅ | subscribe-Event, 250 ms Debounce |
+
+**Laufzeitprüfungen, die noch ausstehen (nur mit Zustimmung):** Extension in
+einer GNOME-Session aktivieren, Menü öffnen, Slider/Chips bedienen,
+Daemon-Neustart beobachten (Offline→Reconnect→frischer State), Parallelinstallation
+zur Alt-Extension. Bis dahin gilt der Port als statisch geprüft
+(Tests + Syntax + Quellenabgleich), nicht interaktiv erprobt.

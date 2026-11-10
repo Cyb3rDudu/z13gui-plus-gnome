@@ -7,7 +7,7 @@
 // disable-able: every resource created before the failing step is tracked
 // and released by disable().
 
-import { Extension, gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
+import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import { Z13Backend } from './backend.js';

@@ -26,6 +26,7 @@ zip -q -j "$OUT" \
     ng/intents.js \
     ng/model.js \
     ng/socket.js \
+    ng/framing.js \
     ng/stylesheet.css \
     ng/metadata.json \
     ng/ATTRIBUTION.md
