@@ -96,6 +96,15 @@ export function intentResetUndervolt() {
     return { cmd: 'undervolt-reset' };
 }
 
+/** Firmware toggles: 0/1 as set-string (bootsound, paneloverdrive). */
+export function intentSetBootSound(on) {
+    return { cmd: 'bootsound', set: on ? '1' : '0' };
+}
+
+export function intentSetPanelOverdrive(on) {
+    return { cmd: 'paneloverdrive', set: on ? '1' : '0' };
+}
+
 /** Power automation: named presets per power source. */
 export function intentSetAutoswitch(enabled, acPreset, batteryPreset) {
     return {
@@ -142,6 +151,8 @@ export function translateIntent(name, args = []) {
     case 'SetCpuMin': return intentSetCpuMinKHz(args[0]);
     case 'SetUndervolt': return intentSetUndervolt(args[0]);
     case 'ResetUndervolt': return intentResetUndervolt();
+    case 'SetBootSound': return intentSetBootSound(args[0] === true);
+    case 'SetPanelOverdrive': return intentSetPanelOverdrive(args[0] === true);
     case 'SetAutoswitch': return intentSetAutoswitch(args[0], args[1], args[2]);
     default:
         if (UNSUPPORTED_INTENTS[name])

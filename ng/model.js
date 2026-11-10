@@ -77,6 +77,17 @@ export function normalizeState(raw) {
         powerSource: raw.power_source === 'ac' || raw.power_source === 'battery'
             ? raw.power_source : null,
         activePreset: typeof raw.active_preset === 'string' ? raw.active_preset : '',
+        powerPolicy: raw.power_policy ? {
+            enabled: raw.power_policy.enabled === true,
+            acPreset: raw.power_policy.ac_preset ?? '',
+            batteryPreset: raw.power_policy.battery_preset ?? '',
+        } : null,
+        // Raw passthrough of simple firmware fields the UI reads directly
+        // (capability gating still comes from features).
+        raw: {
+            boot_sound: intOrNull(raw.boot_sound),
+            panel_overdrive: intOrNull(raw.panel_overdrive),
+        },
         presets: raw.presets && typeof raw.presets === 'object'
             ? Object.keys(raw.presets) : [],
         telemetry: normalizeTelemetry(raw.telemetry, raw),
@@ -152,7 +163,6 @@ export function normalizeTDP(tdp, active) {
 export function normalizeTelemetry(t, raw) {
     const has = !!t && typeof t === 'object';
     const num = (x, avail) => avail && Number.isFinite(x) ? x : null;
-    const tAvail = has;
     return {
         cpuTemp: has ? num(t.cpu_temp, true) : intOrNull(raw?.temperature),
         gpuTemp: has ? num(t.gpu_temp, true) : null,

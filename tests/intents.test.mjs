@@ -115,3 +115,10 @@ test('translateIntent: undervolt offset string + reset (range −40…0)', () =>
     assert.deepEqual(intentSetUndervolt(-0.4), { cmd: 'undervolt', set: '0' }); // rounded
     assert.deepEqual(translateIntent('ResetUndervolt', []), { cmd: 'undervolt-reset' });
 });
+
+test('translateIntent: firmware toggles → set-string 0/1', () => {
+    assert.deepEqual(translateIntent('SetBootSound', [true]),
+        { cmd: 'bootsound', set: '1' });
+    assert.deepEqual(translateIntent('SetPanelOverdrive', [false]),
+        { cmd: 'paneloverdrive', set: '0' });
+});

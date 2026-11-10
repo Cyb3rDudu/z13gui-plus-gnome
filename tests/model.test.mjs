@@ -256,3 +256,15 @@ test('interpretResponse: ok with garbage state degrades, never throws', () => {
     assert.equal(r.status, 'ok');
     assert.equal(r.model, null);
 });
+
+test('normalizeState: powerPolicy + raw firmware fields', () => {
+    const m = normalizeState({ ...fullState,
+        power_policy: { enabled: true, ac_preset: 'ac-max', battery_preset: 'batt-quiet' },
+        boot_sound: 1, panel_overdrive: 0 });
+    assert.deepEqual(m.powerPolicy,
+        { enabled: true, acPreset: 'ac-max', batteryPreset: 'batt-quiet' });
+    assert.equal(m.raw.boot_sound, 1);
+    assert.equal(m.raw.panel_overdrive, 0);
+    assert.equal(normalizeState({}).powerPolicy, null);
+    assert.equal(normalizeState({}).raw.boot_sound, null);
+});

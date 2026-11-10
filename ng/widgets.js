@@ -1083,6 +1083,7 @@ const npuPresent = (s, t) => Boolean(s?.npu_available || has(t?.npu_busy) || has
 export {
     // widgets
     SliderItem, Chips, ChipsItem, SwatchesItem, Bar, Ring, CoreStrip,
+    plain,
     Tile, SensorsCard, GpuAppsCard, IconPicker, FanCurveArea, LightPreview,
     heading, grid,
     // helpers + icons

@@ -8,7 +8,8 @@ echo "== unit tests =="
 node --test tests/*.test.mjs 2>&1 | grep -E '^ℹ (tests|pass|fail|cancelled) '
 
 echo "== ESM syntax checks (node --check) =="
-for f in ng/extension.js ng/ui.js ng/backend.js ng/intents.js ng/model.js ng/socket.js; do
+for f in ng/extension.js ng/indicator.js ng/widgets.js ng/overview.js ng/sleep.js \
+         ng/backend.js ng/intents.js ng/model.js ng/socket.js ng/framing.js; do
     node --check "$f"
     echo "  ok $f"
 done

@@ -18,7 +18,10 @@ rm -f "$OUT"
 # -j: junk paths — GNOME expects the files at the top level of the extension dir.
 zip -q -j "$OUT" \
     ng/extension.js \
-    ng/ui.js \
+    ng/indicator.js \
+    ng/widgets.js \
+    ng/overview.js \
+    ng/sleep.js \
     ng/backend.js \
     ng/intents.js \
     ng/model.js \
