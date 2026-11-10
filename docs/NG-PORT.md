@@ -126,3 +126,45 @@ Pfad beim Deaktivieren: `extension.disable()` → `backend.destroy()` →
 
 Ausführbarer Gesamtcheck: `./ng/verify.sh` (Tests, ESM-Syntax, metadata,
 Build). Interaktiver GNOME-Shell-Test bleibt offen (nur mit Rückfrage).
+
+---
+
+# UI-Port-Inventar: Upstream-Bereiche → NG-Zuordnung (Runde 2)
+
+Grundlage: `ng/extension.upstream.js` (wabibito/z13-control v0.1.3, Apache-2.0).
+Status-Spalte: ✅ portiert · 🖥 Desktop-Schnittstelle · ❌ nicht unterstützt (bewusst weg) · ⏳ noch offen
+
+## Widgets (→ `ng/widgets.js`, treu übernommen)
+| Upstream-Widget | Status | Anmerkung |
+|---|---|---|
+| SliderItem, Chips, ChipsItem, SwatchesItem | ✅ | unverändert |
+| Bar, Ring, CoreStrip (Cairo-Diagramme) | ✅ | unverändert |
+| Tile, SensorsCard | ✅ | unverändert |
+| GpuAppsCard | ❌ | keine per-App-GPU-Stats im Plus-Dienst |
+| IconPicker, FanCurveArea, LightPreview | ✅ | unverändert; FanCurveArea auf Plus-fancurve umzubauen (⏳ Verdrahtung) |
+| heading/grid + Format-Helfer | ✅ | unverändert |
+
+## Menü-Bereiche (Z13Indicator)
+| Bereich | Upstream-D-Bus | Status | NG-Umsetzung |
+|---|---|---|---|
+| Hero/Readout: Ringe (CPU/APU/GPU), Tiles, SensorsCard | GetTelemetry/GetState | ⏳ | Port gegen normalisiertes Modell (Backend-Poll liefert Telemetrie in get-state) |
+| Profile | SetProfile | ✅ (bestand schon) | intent SetProfile |
+| Power/TDP (Slider+Presets+Warnung) | SetTdp/ResetTdp | ⏳ | intents SetTdp/ResetTdp (force >75 W) |
+| CPU (min/EPP/boost) | SetCpuRange/ResetCpu | ✅ (bestand schon) | intents SetCpuMin/SetCpuEPP/SetCpuBoost |
+| GPU-Modus | SetGpu | ❌ | kein Backend |
+| Fans (Presets + Kurve) | SetFanPreset/FanCurve | ⏳ | intents SetFanPreset + fancurve (Kurven-Editor folgt) |
+| Lighting (Zonen/Modi/Farben/Preview) | SetLighting/SetZoneEnabled/SetBrightness | ⏳ | intents wie gehabt + LightPreview/Swatches aus Upstream |
+| Battery charge limit | SetBatteryLimit | ✅ (bestand schon) | intent SetBatteryLimit (40–100) |
+| Touchpad-with-mouse | SetTouchpadWithMouse | ❌/⏳ | kein direktes Plus-Äquivalent (tablet_settings prüfen) |
+| Sleep settings | GNOME-Settings (GSettings) | 🖥 | direkt behalten (Desktop-Schnittstelle, kein Daemon) |
+| Autoswitch | SetAutoswitch | ⏳ | power-policy-set (Intent existiert) |
+| System: Boot sound, Panel overdrive | SetBootSound/SetPanelOverdrive | ⏳ | Plus-Cmds bootsound/paneloverdrive vorhanden |
+| System: Overdrive-off-on-battery, FlickerFix, Alerts | SetPowerSaving/SetFlickerFix/SetAlerts | ❌ | kein Backend im Plus-Dienst |
+| Tablet mode (Detach-Report, Folio-Touchpad) | SetTablet | ⏳ | tablet-settings-set (prüfenswert) |
+| Footer: Open App / Quit App / Install-Update | — | ❌ | bewusst nicht übernommen (kein z13-control-Dienst; kein Installer) |
+
+## Mapping-Regeln für den Port
+- `this._call('X', sig, args)` → `this._sendIntent('X', args)` (Namen gleich, Argumente entpackt)
+- `GetState`/`GetTelemetry`/`StateChanged` → Backend: `update(model)`/`setOffline()` + Poll
+- `this._syncing`-Muster (UI-Update löst keine Schreibaktion aus) bleibt erhalten
+- Fehler aus `_call` (Main.notifyError) → onError der Extension (sichtbar)
