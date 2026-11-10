@@ -204,3 +204,50 @@ einer GNOME-Session aktivieren, Menü öffnen, Slider/Chips bedienen,
 Daemon-Neustart beobachten (Offline→Reconnect→frischer State), Parallelinstallation
 zur Alt-Extension. Bis dahin gilt der Port als statisch geprüft
 (Tests + Syntax + Quellenabgleich), nicht interaktiv erprobt.
+
+---
+
+# Abschlussbericht Runde 2 (Review-Behebung)
+
+## Behobene Befunde (mit Dateipfaden)
+1. **UI-Port statt Neuentwicklung** — `ng/widgets.js` (Upstream-Widgets treu),
+   `ng/indicator.js` (vollständiger Menü-Port), `ng/overview.js` (Tiles gegen
+   Plus-Telemetrie), `ng/sleep.js` (GSettings); alte ErsatzUI `ng/ui.js` gelöscht.
+2. **Sync-Socket-I/O** — `ng/socket.js` komplett async (write/read_bytes_async,
+   3-s-Timeout + Cancellable, Freigabe auf allen Pfaden); Framing in
+   `ng/framing.js` (EOF=Fehler, UTF-8 über Chunk-Grenzen, 1-MiB-Limit).
+3. **Telemetrie/Reconnect** — `ng/backend.js`: Poll 2 s/5 s, Coalescing mit
+   Folge-Refresh, onUp→frischer State, destroy-Reihenfolge gefixt,
+   injizierbare Deps für Node-Tests.
+4. **GNOME-50-API** — Audit gegen /tmp/gs-src (Shell 50.4): keine problematischen
+   Muster im Port; gettext bereinigt; `_fanSafety` ins Menü integriert;
+   `_syncing`/`.busy` entkoppeln UI-Updates von Schreibaktionen; Fehler via
+   `Main.notifyError` sichtbar; enable() teilfehlersicher.
+5. **Tests** — 63 Tests: Framing (10), Backend (11), Modell/Response-Matrix (24),
+   Intents (15), UI-Aktionsmatrix mit Quelltext-Guards (3). `ng/verify.sh`
+   prüft Tests, Syntax, metadata und exakten Bundle-Inhalt.
+
+## Übernommene UI-Bereiche
+Hero-Ringe + Paketleistung; Overview-Tiles (temp/power/fans/battery/cpu/gpu/npu);
+Profile; Power/TDP; CPU; Undervolt (Plus-exklusiv); Fans; Lighting; Battery;
+Auto-switch; Sleep (Desktop); System (Boot-Sound/Overdrive); Refresh-Rate (Desktop).
+
+## Bewusst nicht unterstützt (kein Plus-Backend)
+GPU-Modus, GPU-Apps-Karte, Sensoren-/Speicher-Tiles, Lighting-Automatik,
+Overdrive-aus-bei-Akku, FlickerFix, Alerts, App-Footer/Installer.
+Offen: Tablet-/Touchpad-UI (tablet-settings existiert, nicht portiert).
+
+## Verbleibende Laufzeitprüfungen (ausstehend, nur mit Zustimmung)
+1. Extension aktivieren (z. B. `gnome-extensions enable z13ctl-ng@aic0d3r.local`
+   nach Installation des Zip in `~/.local/share/gnome-shell/extensions/…`),
+   Shell-Neustart/Abmeldung nötig.
+2. Menü öffnen: Ringe/Tiles/Telemetrie-Update im 2-s-Takt; Sektionen je nach
+   Hardware verschwinden.
+3. Je eine Aktion pro Sektion ausführen (Profil, TDP-Slider, EPP, Fan-Preset,
+   RGB-Modus, Akkulimit) — Erfolg + sichtbarer Fehler bei unplausiblen Werten.
+4. Daemon stoppen → Offline-Banner + deaktivierte Controls; Daemon starten →
+   automatischer Reconnect ohne Re-Aktivierung.
+5. Disable → Re-Enable der Extension ohne Leaks (Journal prüfen).
+
+## Installierbares Bundle
+`dist/z13ctl-ng@aic0d3r.local.zip` via `./ng/build.sh` (13 Dateien).
