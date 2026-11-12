@@ -1,6 +1,22 @@
 #!/bin/sh
-# Deploy the extension to the GNOME Shell extensions dir (then log out/in on Wayland)
-rsync -a --delete --delete-excluded \
-  --exclude '.git' --exclude 'README.md' --exclude 'deploy.sh' \
-  "$(dirname "$0")/" ~/.local/share/gnome-shell/extensions/z13ctl@aic0d3r.local/
-echo "Deployed. Wayland: log out/in. X11: Alt+F2 -> r"
+# Build + install the z13gui-plus-gnome extension and reload it in place.
+# (Wayland: gnome-extensions disable/enable reloads the JS, no logout needed.)
+set -e
+cd "$(dirname "$0")"
+UUID='z13gui-plus-gnome@aic0d3r.local'
+
+./ng/build.sh >/dev/null
+
+EXTDIR="$HOME/.local/share/gnome-shell/extensions/$UUID"
+rm -rf "$EXTDIR"
+unzip -q "dist/${UUID}.zip" -d "$EXTDIR"
+
+if gnome-extensions info "$UUID" >/dev/null 2>&1 &&
+   gnome-extensions info "$UUID" | grep -q 'State: ACTIVE'; then
+    gnome-extensions disable "$UUID"
+    gnome-extensions enable "$UUID"
+    echo "Deployed + reloaded $UUID"
+else
+    gnome-extensions enable "$UUID" 2>/dev/null || true
+    echo "Deployed $UUID (enable via Extensions app, then log out/in on Wayland)"
+fi

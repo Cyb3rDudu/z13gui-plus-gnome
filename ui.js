@@ -572,7 +572,7 @@ class Z13Indicator extends PanelMenu.Button {
         this.menu.box.add_child(content);
 
         // Refresh whenever the menu opens.
-        this.menu.connect('open-state-changed', (menu, open) => {
+        this.menu.connect('open-state-changed', (_menu, open) => {
             if (open)
                 this._ext.refreshState();
         });
@@ -686,7 +686,6 @@ class Z13Indicator extends PanelMenu.Button {
                 renBtn.connect('clicked', () => {
                     if (row.get_children().includes(renEntry))
                         return; // already editing
-                    const idx = row.get_children().indexOf(applyBtn);
                     applyBtn.hide();
                     row.insert_child_below(renEntry, renBtn);
                     renEntry.text = name;

@@ -86,7 +86,7 @@ class Z13Indicator extends PanelMenu.Button {
             y_align: Clutter.ActorAlign.CENTER,
         });
         this._panelLabel = new St.Label({text: '', y_align: Clutter.ActorAlign.CENTER,
-            style_class: 'z13-panel-label'});
+            visible: false, style_class: 'z13-panel-label'});
         box.add_child(this._logo);
         box.add_child(this._panelLabel);
         this.add_child(box);
@@ -617,6 +617,7 @@ class Z13Indicator extends PanelMenu.Button {
         this._syncLayout();
         if (!online) {
             this._panelLabel.text = '✕';
+            this._panelLabel.visible = true;
             this._panelLabel.remove_style_class_name('hot');
             return;
         }
@@ -847,6 +848,7 @@ class Z13Indicator extends PanelMenu.Button {
         this._statsPower.text = `${fmt(t.apuPowerW, ' W', 1)} package power`
             + (t.gpuPowerW != null ? ` · ${fmt(t.gpuPowerW, ' W', 1)} GPU` : '');
         this._panelLabel.text = '';
+        this._panelLabel.visible = false;
         this._fanCurve.setTemp(has(t.cpuTemp) ? t.cpuTemp : null);
         for (const [key, tile] of this._tiles)
             tile.set(...readTile(key, s));
