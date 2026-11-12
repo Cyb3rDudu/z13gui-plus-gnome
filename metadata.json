@@ -1,5 +1,5 @@
 {
-  "uuid": "z13gui-plus-gnome@aic0d3r.local",
+  "uuid": "z13gui-plus-gnome@cyb3rdudu.local",
   "name": "z13gui-plus-gnome",
   "description": "Top-bar menu for the ASUS ROG Flow Z13 via the z13ctl-plus daemon: live telemetry, power profiles, TDP, fan curves, CPU policy, undervolt, RGB lighting, battery charge limit and auto-switch.",
   "author": "cyb3rdudu",

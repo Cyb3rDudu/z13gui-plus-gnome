@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Build the z13gui-plus-gnome extension bundle.
 #
-# Produces dist/z13gui-plus-gnome@aic0d3r.local.zip with the runtime files at
+# Produces dist/z13gui-plus-gnome@cyb3rdudu.local.zip with the runtime files at
 # the top level of the extension dir and the logo assets under assets/.
 #
 # Install: unzip into ~/.local/share/gnome-shell/extensions/<uuid>/ and enable
-# via the Extensions app or `gnome-extensions enable z13gui-plus-gnome@aic0d3r.local`.
+# via the Extensions app or `gnome-extensions enable z13gui-plus-gnome@cyb3rdudu.local`.
 set -euo pipefail
 
 cd "$(dirname "$0")"
-UUID='z13gui-plus-gnome@aic0d3r.local'
+UUID='z13gui-plus-gnome@cyb3rdudu.local'
 OUT="dist/${UUID}.zip"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT

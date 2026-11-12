@@ -3,7 +3,7 @@
 # (Wayland: gnome-extensions disable/enable reloads the JS, no logout needed.)
 set -e
 cd "$(dirname "$0")"
-UUID='z13gui-plus-gnome@aic0d3r.local'
+UUID='z13gui-plus-gnome@cyb3rdudu.local'
 
 ./build.sh >/dev/null
 

@@ -38,14 +38,14 @@ systemctl --user enable --now z13ctl-plus.socket z13ctl-plus.service
 ```
 
 Builds the bundle (`build.sh`), installs it into
-`~/.local/share/gnome-shell/extensions/z13gui-plus-gnome@aic0d3r.local/`
+`~/.local/share/gnome-shell/extensions/z13gui-plus-gnome@cyb3rdudu.local/`
 and hot-reloads it (no logout needed on Wayland).
 
 ## Development
 
 ```sh
 ./verify.sh    # unit tests + syntax checks + bundle build
-./build.sh     # build dist/z13gui-plus-gnome@aic0d3r.local.zip
+./build.sh     # build dist/z13gui-plus-gnome@cyb3rdudu.local.zip
 ./deploy.sh    # build + install + reload
 ```
 
