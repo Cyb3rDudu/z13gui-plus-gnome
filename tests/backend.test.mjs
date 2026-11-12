@@ -1,11 +1,11 @@
-// Regression tests for ng/backend.js — polls, refresh coalescing,
+// Regression tests for backend.js — polls, refresh coalescing,
 // offline/online transitions, destroy during in-flight request, intent
 // results. Uses the production class with injected fake transport + timers.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { Z13Backend } from '../ng/backend.js';
+import { Z13Backend } from '../backend.js';
 
 // A wire-shaped get-state response (subset per api/types.go).
 const okState = {

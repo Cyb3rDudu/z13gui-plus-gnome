@@ -1,9 +1,9 @@
-// ng/overview.js — Overview tiles for the ported menu.
+// overview.js — Overview tiles for the ported menu.
 //
 // The tile *widgets* (Tile, SensorsCard, CoreStrip, Bar) are ported verbatim
-// in ng/widgets.js. This module adapts the upstream tile *data layer*
-// (extension.upstream.js DEFAULT_LAYOUT / TILE_KINDS / readTile) to the
-// z13ctl-plus telemetry model (ng/model.js normalizeTelemetry): that daemon
+// in widgets.js. This module adapts the upstream tile *data layer*
+// (z13-control DEFAULT_LAYOUT / TILE_KINDS / readTile) to the
+// z13ctl-plus telemetry model (model.js normalizeTelemetry): that daemon
 // reports flat APU values (cpu/gpu temp+util+clock, fan RPMs, NPU block,
 // battery), not the per-device sensor lists of the old z13-control daemon.
 // Tiles with no data source here are simply not offered.

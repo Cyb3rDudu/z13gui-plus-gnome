@@ -1,207 +1,375 @@
-/* z13ctl-plus extension styles
- * St CSS subset: no flexbox; spacing works on StBoxLayout. */
-
-/* Panel: ROG logo + offline marker */
-.z13-logo {
-    icon-size: 16px;
-}
-
+/* Derived from wabibito/z13-control v0.1.3 stylesheet.css.
+ * Copyright 2026 NA Research. Licensed under the Apache License, Version 2.0. */
 .z13-panel-label {
-    font-weight: 700;
-    font-feature-settings: 'tnum';
+  font-feature-settings: "tnum";
+  padding-left: 4px;
+  /* Fixed slot: the ✕ offline marker (or any text) never shifts the logo. */
+  min-width: 16px;
 }
 
-/* Overall menu content */
-.z13-content {
-    padding: 4px 16px 16px 16px;
-    spacing: 6px;
-    width: 400px;
+.z13-logo {
+  icon-size: 22px;
 }
 
-/* Section headers */
-.z13-section {
-    font-size: 9pt;
-    font-weight: 700;
-    color: rgba(255, 255, 255, 0.45);
-    padding: 10px 0 4px 0;
-    letter-spacing: 1px;
+.z13-panel-label.hot {
+  color: #ff7b63;
 }
 
-/* Rows / columns */
-.z13-row {
-    spacing: 12px;
-    padding: 2px 0;
+.z13-menu {
+  min-width: 340px;
 }
 
-.z13-row .z13-name {
-    color: rgba(255, 255, 255, 0.85);
+/* ---- live readout ------------------------------------------------------ */
+
+.z13-stats {
+  spacing: 8px;
+  padding: 2px 0 4px 0;
 }
 
-.z13-row .z13-value {
-    font-feature-settings: 'tnum';
-    color: rgba(255, 255, 255, 0.95);
+.z13-hero {
+  spacing: 8px;
 }
 
-.z13-col {
-    spacing: 6px;
+.z13-hero-text {
+  spacing: 4px;
 }
 
-/* Button groups */
-.z13-group {
-    spacing: 6px;
-    padding: 2px 0;
+.z13-stats-title {
+  font-weight: bold;
+  font-size: 1.05em;
 }
 
-/* Default button look — visible pill */
-.z13-btn {
-    padding: 6px 12px;
-    margin: 0;
-    border-radius: 8px;
-    background-color: rgba(255, 255, 255, 0.08);
-    color: rgba(255, 255, 255, 0.9);
-    font-weight: 400;
+.z13-stats-line {
+  font-feature-settings: "tnum";
+  font-size: 0.9em;
+  opacity: 0.8;
 }
 
-.z13-btn:hover {
-    background-color: rgba(255, 255, 255, 0.16);
+.z13-ring {
+  width: 64px;
+  height: 64px;
 }
 
-.z13-btn:focus {
-    background-color: rgba(255, 255, 255, 0.16);
+.z13-ring-small {
+  width: 56px;
+  height: 56px;
 }
 
-.z13-btn:active {
-    background-color: rgba(255, 255, 255, 0.24);
+.z13-ring-small .z13-ring-value {
+  font-size: 0.95em;
 }
 
-/* Selected state (set via add_style_pseudo_class('active')) */
-.z13-btn.active {
-    background-color: #3584e4;
-    color: #ffffff;
-    font-weight: 700;
+.z13-ring-small .z13-ring-caption {
+  font-size: 0.62em;
 }
 
-/* Color swatch dots */
-.z13-colors {
-    spacing: 8px;
+.z13-ring-area {
+  color: -st-accent-color;
 }
 
-.z13-colors .z13-btn {
-    padding: 2px 10px;
-    font-size: 16pt;
-    border-radius: 99px;
-    background-color: rgba(255, 255, 255, 0.06);
+.z13-ring-area.warm,
+.z13-bar.warm,
+.z13-tile-value.warm,
+.z13-sensor-value.warm {
+  color: #e5a50a;
 }
 
-/* Telemetry values right-aligned via x_align; labels regular */
-.z13-name {
-    font-size: 10pt;
+.z13-ring-area.hot,
+.z13-bar.hot,
+.z13-tile-value.hot,
+.z13-sensor-value.hot {
+  color: #e01b24;
 }
 
-.z13-value {
-    font-size: 10pt;
+.z13-ring-value {
+  font-size: 1.35em;
+  font-weight: bold;
+  font-feature-settings: "tnum";
 }
 
-/* Preset rows */
-.z13-preset-row {
-    spacing: 4px;
-}
-
-.z13-preset-row .z13-btn {
-    padding: 6px 10px;
-}
-
-.z13-mini {
-    font-size: 9pt;
-    font-weight: 700;
-    padding: 6px 8px !important;
-}
-
-.z13-mini.active {
-    background-color: #26a269;
-}
-
-/* Delete button: red on arm-confirm */
-.z13-del.active {
-    background-color: #e01b24;
-}
-
-/* Inline rename entry in preset rows */
-.z13-entry StEntry, .z13-entry {
-    background-color: rgba(255, 255, 255, 0.08);
-    border-radius: 6px;
-    padding: 2px 6px;
-}
-
-/* Help lines under section titles */
-.z13-help {
-    font-size: 0.9em;
-    opacity: 0.7;
-    margin-bottom: 4px;
-}
-
-/* Tab bar */
-.z13-tabs {
-    spacing: 4px;
-    margin-bottom: 8px;
-}
-
-.z13-tab {
-    background-color: rgba(255, 255, 255, 0.06);
-    border-radius: 6px;
-    padding: 4px 6px;
-    font-weight: 700;
-}
-
-.z13-tab.active {
-    background-color: rgba(233, 84, 32, 0.45);
-}
-
-.z13-apu-bar {
-    font-family: monospace;
-    letter-spacing: -1px;
-}
-
-/* Status pill + context strip */
-.z13-status {
-    padding: 4px 0 8px 0;
+.z13-ring-caption {
+  font-size: 0.65em;
+  opacity: 0.7;
 }
 
 .z13-pill {
-    font-size: 9pt;
-    font-weight: 700;
-    padding: 3px 10px;
-    border-radius: 99px;
-    background-color: rgba(255, 255, 255, 0.12);
-    color: rgba(255, 255, 255, 0.9);
+  padding: 2px 10px 2px 8px;
+  border-radius: 99px;
+  background-color: -st-accent-color;
+  color: -st-accent-fg-color;
+  spacing: 5px;
 }
 
-.z13-pill.z13-warn {
-    background-color: #e5a50a;
-    color: #000;
+.z13-pill-icon {
+  icon-size: 12px;
 }
 
-.z13-pill.z13-danger {
-    background-color: #e01b24;
-    color: #fff;
+.z13-pill-label {
+  font-size: 0.85em;
+  font-weight: bold;
 }
 
-.z13-context {
-    font-size: 9pt;
-    color: rgba(255, 255, 255, 0.6);
+.z13-tiles {
+  spacing-rows: 5px;
+  spacing-columns: 5px;
 }
 
-/* Fan safety warning */
+.z13-tile {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background-color: rgba(127, 127, 127, 0.14);
+  spacing: 5px;
+}
+
+.z13-tile-row {
+  spacing: 6px;
+}
+
+.z13-tile-icon {
+  icon-size: 14px;
+  opacity: 0.7;
+}
+
+.z13-tile-caption {
+  font-size: 0.8em;
+  opacity: 0.7;
+}
+
+.z13-tile-value {
+  font-size: 0.95em;
+  font-weight: bold;
+  font-feature-settings: "tnum";
+}
+
+.z13-tile-detail {
+  font-size: 0.75em;
+  opacity: 0.6;
+  font-feature-settings: "tnum";
+}
+
+.z13-bar {
+  height: 5px;
+  color: -st-accent-color;
+}
+
+/* In the Overview's half-width tiles a device's name or the user's own caption
+   can be long: it is cut short rather than widening the menu, and the detail
+   line likewise. */
+.z13-tiles .z13-tile-caption {
+  max-width: 90px;
+}
+
+.z13-tiles .z13-tile-detail {
+  max-width: 165px;
+}
+
+/* One bar per core, as tall as the core is busy. */
+.z13-cores {
+  height: 18px;
+  color: -st-accent-color;
+}
+
+.z13-sensor {
+  spacing: 6px;
+}
+
+.z13-sensor-icon {
+  icon-size: 12px;
+  opacity: 0.6;
+}
+
+.z13-sensor-label {
+  font-size: 0.8em;
+  opacity: 0.8;
+}
+
+.z13-sensor-value {
+  font-size: 0.85em;
+  font-weight: bold;
+  font-feature-settings: "tnum";
+}
+
+/* The cards below the tiles: what holds GPU memory, the other sensors. */
+.z13-overview-cards {
+  spacing: 5px;
+}
+
+.z13-apps {
+  spacing: 2px;
+}
+
+.z13-app {
+  spacing: 6px;
+}
+
+.z13-app-gpu {
+  font-size: 0.75em;
+  opacity: 0.6;
+  max-width: 90px;
+}
+
+.z13-app-busy {
+  font-size: 0.8em;
+  opacity: 0.6;
+  font-feature-settings: "tnum";
+}
+
+/* ---- icon pickers (profiles, presets, GPU clock policy, zones, rates) -- */
+
+.z13-picker {
+  spacing: 6px;
+}
+
+.z13-picker-row {
+  spacing-columns: 6px;
+}
+
+.z13-picker-button {
+  padding: 6px 4px;
+  border-radius: 10px;
+  background-color: rgba(127, 127, 127, 0.14);
+}
+
+.z13-picker-button:hover,
+.z13-picker-button:focus {
+  background-color: rgba(127, 127, 127, 0.3);
+}
+
+.z13-picker-button:checked {
+  background-color: -st-accent-color;
+  color: -st-accent-fg-color;
+}
+
+.z13-picker-icon {
+  icon-size: 18px;
+  padding-bottom: 4px;
+}
+
+.z13-picker-label {
+  font-size: 0.8em;
+}
+
+/* ---- fan curve, lighting preview, battery gauge, cards ------------------ */
+
+.z13-curve {
+  height: 96px;
+  color: -st-accent-color;
+}
+
+.z13-light-preview {
+  height: 30px;
+}
+
+.z13-bar.tall {
+  height: 10px;
+}
+
+.z13-cards {
+  spacing-columns: 6px;
+}
+
+.z13-card {
+  spacing: 6px;
+}
+
+.z13-chips-stack {
+  spacing: 4px;
+}
+
+.z13-chips-stack .z13-chip {
+  text-align: center;
+}
+
+/* ---- submenus ---------------------------------------------------------- */
+
+.z13-slider-value,
+.z13-status {
+  font-feature-settings: "tnum";
+  font-size: 0.9em;
+}
+
+.z13-status {
+  padding: 0 6px;
+}
+
+.z13-heading {
+  font-size: 0.85em;
+  font-weight: bold;
+}
+
+.z13-slider-box {
+  spacing: 4px;
+}
+
 .z13-warning {
-    font-size: 9pt;
-    font-weight: 700;
-    color: #e5a50a;
-    padding: 2px 0;
+  font-size: 0.85em;
+  color: #e5a50a;
 }
 
-/* Offline warning */
-.z13-offline {
-    color: #f66151;
-    font-weight: 700;
-    padding: 8px 0;
+.z13-chips,
+.z13-swatches {
+  spacing: 6px;
+}
+
+.z13-chip {
+  padding: 3px 10px;
+  border-radius: 99px;
+  background-color: rgba(127, 127, 127, 0.2);
+}
+
+.z13-chip:hover,
+.z13-chip:focus {
+  background-color: rgba(127, 127, 127, 0.35);
+}
+
+.z13-chip:checked {
+  background-color: -st-accent-color;
+  color: -st-accent-fg-color;
+}
+
+.z13-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  border: 2px solid rgba(127, 127, 127, 0.3);
+}
+
+.z13-swatch:hover,
+.z13-swatch:focus {
+  border-color: rgba(127, 127, 127, 0.8);
+}
+
+.z13-swatch:checked {
+  border-color: -st-accent-color;
+}
+
+/* ---- footer ------------------------------------------------------------ */
+
+.z13-footer {
+  spacing: 6px;
+  padding: 2px 0;
+}
+
+.z13-footer-title {
+  font-weight: bold;
+  opacity: 0.7;
+}
+
+.z13-footer-button {
+  padding: 8px;
+  border-radius: 99px;
+  background-color: rgba(127, 127, 127, 0.14);
+}
+
+.z13-footer-button:hover,
+.z13-footer-button:focus {
+  background-color: rgba(127, 127, 127, 0.3);
+}
+
+.z13-footer-button.insensitive {
+  opacity: 0.4;
+}
+
+.z13-footer-icon {
+  icon-size: 16px;
 }

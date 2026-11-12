@@ -1,11 +1,11 @@
-// ng/intents.js — pure translation of UI intents (named after the upstream
+// intents.js — pure translation of UI intents (named after the z13-control
 // z13-control D-Bus methods they replace) into z13ctl-plus socket commands.
 // Pure JS, no GJS imports: unit-tested in tests/intents.test.mjs.
 //
 // Unsupported intents resolve to { unsupported: true, reason } so the UI can
 // hide or disable the control instead of offering a dead button.
 //
-// Wire formats verified against internal/daemon/server.go (see docs/NG-PORT.md).
+// Wire formats verified against internal/daemon/server.go.
 // Fan preset curves reuse the values already shipped in this repository's
 // ui.js (mirroring z13gui-plus fanPresetPoints); 'auto' is the daemon reset.
 

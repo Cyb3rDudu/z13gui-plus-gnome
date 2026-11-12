@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"
 UUID='z13gui-plus-gnome@aic0d3r.local'
 
-./ng/build.sh >/dev/null
+./build.sh >/dev/null
 
 EXTDIR="$HOME/.local/share/gnome-shell/extensions/$UUID"
 rm -rf "$EXTDIR"

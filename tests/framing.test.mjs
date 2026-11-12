@@ -1,11 +1,11 @@
-// Regression tests for ng/framing.js — EOF, fragmentation, UTF-8 across
+// Regression tests for framing.js — EOF, fragmentation, UTF-8 across
 // chunk boundaries, invalid JSON, size limits.
 // Run: node --test tests/*.test.mjs
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { LineAssembler, parseMessage, FramingError } from '../ng/framing.js';
+import { LineAssembler, parseMessage, FramingError } from '../framing.js';
 
 const enc = s => new TextEncoder().encode(s);
 

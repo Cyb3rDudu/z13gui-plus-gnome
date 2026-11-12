@@ -1,4 +1,4 @@
-// ng/socket.js — fully asynchronous client for the z13ctl-plus daemon socket.
+// socket.js — fully asynchronous client for the z13ctl-plus daemon socket.
 //
 // Transport copied and reworked from z13client.js (this repository, main
 // branch). Every potentially blocking operation is asynchronous:
@@ -10,7 +10,7 @@
 // timeout property also bounds connect + request/response).
 //
 // Line framing, UTF-8 across chunk boundaries, size limits and EOF handling
-// live in ng/framing.js (pure, unit-tested).
+// live in framing.js (pure, unit-tested).
 //
 // Public API:
 //   request(req, opts?)          → Promise<message|null>  (null: daemon down)

@@ -1,76 +1,60 @@
-// z13ctl-plus GNOME Shell extension — main entry point.
+// z13gui-plus-gnome — main entry point (z13gui-plus-gnome@aic0d3r.local).
 //
-// Talks to the z13ctl-plus user daemon over its Unix socket
-// ($XDG_RUNTIME_DIR/z13ctl-plus/z13ctl-plus.sock) and exposes the Z13
-// indicator in the top bar (profile, fan, TDP, RGB, battery, telemetry).
+// Owns the Z13Backend lifecycle and the ported panel indicator
+// (indicator.js). The UI speaks normalized models + intent names only.
 //
-// style.css is picked up automatically by the extension loader.
+// enable() is written so a failure at any step still leaves the extension
+// disable-able: every resource created before the failing step is tracked
+// and released by disable().
 
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { getState, request, subscribe as doSubscribe } from './z13client.js';
-import { Z13Indicator } from './ui.js';
 
-export default class Z13Extension extends Extension {
+import { Z13Backend } from './backend.js';
+import { Z13Indicator } from './indicator.js';
+
+export default class Z13NGExtension extends Extension {
     enable() {
-        this._state = null;
+        this._indicator = null;
+        this._backend = null;
+        this._menuOpenId = 0;
 
-        this._indicator = new Z13Indicator(this);
-        Main.panel.addToStatusArea('z13ctl', this._indicator);
-
-        // Initial fetch.
-        this.refreshState();
-
-        // Live updates: daemon pushes state-changed / gui-toggle events.
-        this._lastToggleAt = 0;
-        this._subCancel = doSubscribe(event => {
-            if (event === 'state-changed') {
-                this.refreshState();
-            } else if (event === 'gui-toggle') {
-                // Armoury Crate button toggles our menu; debounce duplicated
-                // hardware events (same as z13gui-plus).
-                const now = Date.now();
-                if (now - this._lastToggleAt < 250)
-                    return;
-                this._lastToggleAt = now;
-                this._indicator.menu.toggle();
-            }
+        // Indicator first: it must exist before the backend can push into it.
+        this._indicator = new Z13Indicator({
+            sendIntent: (name, args) => this._sendIntent(name, args),
+            onMenuOpen: open => this._backend?.setMenuOpen(open),
+            extensionPath: this.path,
         });
+        Main.panel.addToStatusArea('z13gui-plus-gnome', this._indicator);
+
+        this._backend = new Z13Backend({
+            onModel: model => {
+                if (model) this._indicator.update(model);
+                else this._indicator.setOffline();
+            },
+            onEvent: event => {
+                if (event === 'gui-toggle') this._indicator.menu.toggle();
+            },
+            onError: text => this._indicator.showError(text),
+        });
+        this._backend.start();
     }
 
     disable() {
-        this._subCancel?.();
-        this._subCancel = null;
+        // Backend first: stops callbacks, then frees connection + timers.
+        this._backend?.destroy();
+        this._backend = null;
         this._indicator?.destroy();
         this._indicator = null;
-        this._state = null;
     }
 
-    get state() {
-        return this._state;
-    }
-
-    async refreshState() {
-        try {
-            const ok = await getState(state => {
-                this._state = state;
-                this._indicator.update(state);
-            });
-            if (!ok) this._indicator.setOffline();
-        } catch (e) {
-            console.warn(`[z13ctl] refresh failed: ${e.message}`);
-            this._indicator.setOffline();
-        }
-    }
-
-    async send(cmd, fields = {}) {
-        try {
-            const resp = await request({ cmd, ...fields });
-            if (resp && !resp.ok)
-                console.warn(`[z13ctl] ${cmd}: ${resp.error}`);
-        } catch (e) {
-            console.warn(`[z13ctl] ${cmd} failed: ${e.message}`);
-        }
-        await this.refreshState();
+    /** Action from the UI: send it and show failures visibly. */
+    async _sendIntent(name, args) {
+        const result = await this._backend.sendIntent(name, args);
+        if (typeof result === 'string' && result.startsWith('error:'))
+            this._indicator.showError(result.slice('error:'.length));
+        else if (result === 'offline')
+            this._indicator.showError('z13ctl-plus daemon is not running');
+        return result;
     }
 }

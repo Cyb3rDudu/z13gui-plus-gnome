@@ -1,6 +1,6 @@
 // UI-action → intent → z13ctl-plus request matrix.
 //
-// Every action the ported menu (ng/indicator.js) offers must translate into
+// Every action the ported menu (indicator.js) offers must translate into
 // the exact wire request the daemon dispatches (internal/daemon/server.go).
 // This pins the whole chain without touching hardware.
 
@@ -8,7 +8,7 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
-import { translateIntent } from '../ng/intents.js';
+import { translateIntent } from '../intents.js';
 
 // [section, UI gesture, intent name, args as indicator.js passes them,
 //  expected daemon request]
@@ -72,8 +72,8 @@ test(`UI action → intent → request matrix (${MATRIX.length} actions)`, () =>
 });
 
 test('matrix covers every intent the indicator can emit', () => {
-    // Intents actually referenced in ng/indicator.js source.
-    const src = readFileSync(new URL('../ng/indicator.js', import.meta.url), 'utf8');
+    // Intents actually referenced in indicator.js source.
+    const src = readFileSync(new URL('../indicator.js', import.meta.url), 'utf8');
     const used = [...src.matchAll(/_sendIntent\('([A-Za-z]+)'/g)].map(m => m[1]);
     assert.ok(used.length > 0, 'indicator emits intents');
     const covered = new Set(MATRIX.map(([, , intent]) => intent));
@@ -82,7 +82,7 @@ test('matrix covers every intent the indicator can emit', () => {
 });
 
 test('intents with no backend are not emitted by the indicator', () => {
-    const src = readFileSync(new URL('../ng/indicator.js', import.meta.url), 'utf8');
+    const src = readFileSync(new URL('../indicator.js', import.meta.url), 'utf8');
     for (const banned of ['SetGpu', 'SetAlerts', 'SetFlickerFix', 'SetPowerSaving',
         'SetTouchpadWithMouse', 'SetLightingAuto', 'SetTablet']) {
         assert.ok(!src.includes(`'${banned}'`),

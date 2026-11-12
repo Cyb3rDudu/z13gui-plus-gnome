@@ -1,10 +1,9 @@
 # Attribution
 
-This NG variant reuses UI code and stylesheet from
+This fork reuses UI code and stylesheet from
 [wabibito/z13-control](https://github.com/wabibito/z13-control) shell
 extension, release v0.1.3 (`z13-control@z13control.github.io`).
 
-- `extension.upstream.js` — unmodified copy of the upstream `extension.js`
   (Copyright 2026 NA Research, Apache License 2.0).
 - `stylesheet.css` — derived from the upstream stylesheet.
 

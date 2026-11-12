@@ -1,4 +1,4 @@
-// ng/sleep.js — sleep/blank settings, ported unchanged from wabibito/z13-control
+// sleep.js — sleep/blank settings, ported unchanged from wabibito/z13-control
 // v0.1.3 extension.js (Copyright 2026 NA Research, Apache License 2.0 — see
 // ATTRIBUTION.md). GNOME's own settings: the same keys Settings > Power
 // writes, so all three fronts always agree. No daemon involved.

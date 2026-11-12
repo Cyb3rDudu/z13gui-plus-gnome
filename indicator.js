@@ -1,24 +1,24 @@
-// ng/indicator.js — the ported panel menu.
+// indicator.js — the ported panel menu.
 //
 // Ported from wabibito/z13-control v0.1.3 extension.js Z13Indicator
 // (Copyright 2026 NA Research, Apache License 2.0 — see ATTRIBUTION.md).
 //
-// What changed relative to upstream (see docs/NG-PORT.md inventory):
+// What changed relative to the original z13-control UI:
 //  - the D-Bus daemon layer is gone: state arrives via update(model) from
-//    ng/backend.js (normalized z13ctl-plus state), actions leave as
-//    this._sendIntent(name, args) (ng/intents.js);
+//    backend.js (normalized z13ctl-plus state), actions leave as
+//    this._sendIntent(name, args) (intents.js);
 //  - the overview data layer reads the z13ctl-plus telemetry model
-//    (ng/overview.js), not the old daemon's per-device sensor lists;
+//    (overview.js), not the old daemon's per-device sensor lists;
 //  - sections without a z13ctl-plus backend are not built at all:
 //    GPU mode, per-zone lighting automation, alerts, flicker fix,
 //    power saving, touchpad-with-mouse, GPU apps card, the app footer;
 //  - Desktop functions stay on desktop interfaces: sleep (GSettings via
 //    SleepSettings) and the internal panel's refresh rate (Mutter
-//    DisplayConfig) are ported from upstream unchanged;
+//    DisplayConfig) are ported from z13-control unchanged;
 //  - errors from actions are surfaced to the user (Main.notifyError),
 //    not only logged.
 //
-// The upstream _syncing pattern is kept: programmatic UI updates set
+// The _syncing pattern is kept: programmatic UI updates set
 // _syncing so they can never re-trigger write actions.
 
 import Clutter from 'gi://Clutter';
@@ -68,7 +68,7 @@ class Z13Indicator extends PanelMenu.Button {
     _init(api) {
         super._init(0.5, 'z13gui-plus-gnome');
         this._api = api;
-        this._state = null;      // normalized model (ng/model.js)
+        this._state = null;      // normalized model (model.js)
         this._online = false;
         this._syncing = false;
         this._tileKeys = null;
@@ -258,7 +258,7 @@ class Z13Indicator extends PanelMenu.Button {
         ]);
         sub.menu.addMenuItem(this._fanPicker);
         // The daemon's safety curve overrides the user curve at high TDP;
-        // upstream showed that in the status line only — here it is both.
+        // z13-control showed that in the status line only — here it is both.
         this._fanSafety = new PopupMenu.PopupMenuItem('', {reactive: false, can_focus: false});
         this._fanSafety.label.add_style_class_name('z13-warning');
         sub.menu.addMenuItem(this._fanSafety);
@@ -346,7 +346,7 @@ class Z13Indicator extends PanelMenu.Button {
     }
 
     _buildSleep(parent) {
-        // GNOME's own settings (upstream SleepSettings, unchanged): the same
+        // GNOME's own settings (z13-control SleepSettings): the same
         // keys Settings > Power writes. No daemon involved.
         this._sleep = new SleepSettings();
         if (!this._sleep.available)
@@ -434,7 +434,7 @@ class Z13Indicator extends PanelMenu.Button {
 
     /** User-visible error from an action (backend onError / notifyError). */
     showError(text) {
-        Main.notifyError('Z13 Control NG', text);
+        Main.notifyError('z13gui-plus-gnome', text);
     }
 
     // ------------------------------------------------------------ actions
@@ -498,7 +498,7 @@ class Z13Indicator extends PanelMenu.Button {
         this._sendIntent('SetCpuMin', [khz]);
     }
 
-    // ---- panel refresh rate (org.gnome.Mutter.DisplayConfig) — upstream port
+    // ---- panel refresh rate (org.gnome.Mutter.DisplayConfig) — z13-control port
     _displayCall(method, args, replyType, done) {
         Gio.DBus.session.call('org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig',
             'org.gnome.Mutter.DisplayConfig', method, args,

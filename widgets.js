@@ -1,4 +1,4 @@
-// ng/widgets.js — UI widgets ported from wabibito/z13-control v0.1.3
+// widgets.js — UI widgets ported from wabibito/z13-control v0.1.3
 // extension.js (Copyright 2026 NA Research, Apache License 2.0 — see
 // ATTRIBUTION.md). Copied faithfully; only imports/exports added.
 //

@@ -1,9 +1,9 @@
-// ng/model.js — pure normalization of z13ctl-plus state/telemetry into a
+// model.js — pure normalization of z13ctl-plus state/telemetry into a
 // UI-neutral model, plus command builders. No GJS imports: this module is
 // unit-testable under plain node (tests/model.test.mjs).
 //
 // Wire shapes are taken verbatim from z13ctl-plus internal/daemon/server.go
-// and api/types.go (see docs/NG-PORT.md). Only trust those sources.
+// and api/types.go. Only trust those sources.
 
 export const PROFILES = ['quiet', 'balanced', 'performance'];
 

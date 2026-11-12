@@ -1,6 +1,6 @@
-// ng/framing.js — pure JSON-lines framing utilities.
+// framing.js — pure JSON-lines framing utilities.
 //
-// Shared by the async socket transport (ng/socket.js) and unit tests
+// Shared by the async socket transport (socket.js) and unit tests
 // (tests/framing.test.mjs). No GJS imports: runs under plain node.
 //
 // Handles: partial reads, UTF-8 code points split across chunk boundaries,

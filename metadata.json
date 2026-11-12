@@ -1,8 +1,13 @@
 {
-  "uuid": "z13ctl@aic0d3r.local",
-  "name": "Z13 Control (z13ctl-plus)",
-  "description": "Control RGB lighting, fan curves, TDP, undervolt and power presets for the ASUS ROG Flow Z13 via the z13ctl-plus daemon.",
-  "version": "0.2.0",
-  "shell-version": ["48", "49", "50"],
-  "url": "https://github.com/aic0d3r/z13ctl-plus"
+  "uuid": "z13gui-plus-gnome@aic0d3r.local",
+  "name": "z13gui-plus-gnome",
+  "description": "Top-bar menu for the ASUS ROG Flow Z13 via the z13ctl-plus daemon: live telemetry, power profiles, TDP, fan curves, CPU policy, undervolt, RGB lighting, battery charge limit and auto-switch.",
+  "author": "cyb3rdudu",
+  "version": 3,
+  "version-name": "0.3.0",
+  "shell-version": [
+    "48",
+    "49",
+    "50"
+  ]
 }

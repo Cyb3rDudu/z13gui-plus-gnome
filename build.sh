@@ -8,7 +8,7 @@
 # via the Extensions app or `gnome-extensions enable z13gui-plus-gnome@aic0d3r.local`.
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")"
 UUID='z13gui-plus-gnome@aic0d3r.local'
 OUT="dist/${UUID}.zip"
 STAGE="$(mktemp -d)"
@@ -20,9 +20,9 @@ rm -f "$OUT"
 for f in extension.js indicator.js widgets.js overview.js sleep.js \
          backend.js intents.js model.js socket.js framing.js \
          stylesheet.css metadata.json ATTRIBUTION.md; do
-    cp "ng/$f" "$STAGE/$f"
+    cp "$f" "$STAGE/$f"
 done
-cp ng/assets/rog-black.png ng/assets/rog-white.png "$STAGE/assets/"
+cp assets/rog-black.png assets/rog-white.png "$STAGE/assets/"
 
 (cd "$STAGE" && zip -q -r "$OLDPWD/$OUT" .)
 

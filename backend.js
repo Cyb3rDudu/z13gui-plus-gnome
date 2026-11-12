@@ -1,4 +1,4 @@
-// ng/backend.js — the single seam between the ported UI and z13ctl-plus.
+// backend.js — the single seam between the ported UI and z13ctl-plus.
 //
 // Responsibilities:
 //  - own the transport lifecycle (request/subscribe from socket.js),
@@ -20,7 +20,7 @@ import { interpretResponse } from './model.js';
 import { translateIntent } from './intents.js';
 
 const DEFAULTS = {
-    // upstream z13-control polls telemetry at these rates; keep them.
+    // z13-control polls telemetry at these rates; keep them.
     POLL_OPEN_S: 2,    // menu open
     POLL_CLOSED_S: 5,  // menu closed
     RECONNECT_HINT_S: 1, // extra refresh nudge after connection comes up

@@ -1,4 +1,4 @@
-// Unit tests for ng/model.js — run with: node --test tests/
+// Unit tests for model.js — run with: node --test tests/
 // Shapes verified against z13ctl-plus api/types.go + internal/daemon/server.go.
 
 import test from 'node:test';
@@ -9,7 +9,7 @@ import {
     normalizeLighting, normalizeBattery, interpretResponse,
     cmdSetProfile, cmdSetTDP, cmdTDPReset, cmdSetFanCurve, cmdFanCurveReset,
     cmdApplyLighting, cmdLightingOff, cmdSetBatteryLimit,
-} from '../ng/model.js';
+} from '../model.js';
 
 // A realistic get-state body matching api/types.go State JSON.
 const fullState = {

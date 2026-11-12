@@ -1,4 +1,4 @@
-// Tests for ng/intents.js — protocol translation layer.
+// Tests for intents.js — protocol translation layer.
 // Run: node --test tests/*.test.mjs
 
 import test from 'node:test';
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import {
     translateIntent, intentSetFanPreset, intentSetLighting,
     intentSetTDP, intentSetUndervolt, UNSUPPORTED_INTENTS, FAN_PRESET_CURVES,
-} from '../ng/intents.js';
+} from '../intents.js';
 
 test('translateIntent: profile', () => {
     assert.deepEqual(translateIntent('SetProfile', ['performance']),
