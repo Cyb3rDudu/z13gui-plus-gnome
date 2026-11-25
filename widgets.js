@@ -667,7 +667,7 @@ class FanCurveArea extends St.DrawingArea {
         const text = textColor(this);
         const left = 4, right = w - 4, top = 8, bottom = h - 14;
         const px = t => left + (right - left) * clamp01((t - CURVE_T_MIN) / (CURVE_T_MAX - CURVE_T_MIN));
-        const py = pwm => bottom - (bottom - top) * clamp01(pwm / 255);
+        const py = fraction => bottom - (bottom - top) * clamp01(fraction);
 
         cr.selectFontFace('Sans', Cairo.FontSlant.NORMAL, Cairo.FontWeight.NORMAL);
         cr.setFontSize(9);

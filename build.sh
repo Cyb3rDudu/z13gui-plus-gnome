@@ -24,7 +24,15 @@ for f in extension.js indicator.js widgets.js overview.js sleep.js \
 done
 cp assets/rog-black.png assets/rog-white.png "$STAGE/assets/"
 
-(cd "$STAGE" && zip -q -r "$OLDPWD/$OUT" .)
+(cd "$STAGE" && zip -q -r "$OLDPWD/$OUT" . 2>/dev/null) || python3 -c '
+import os, zipfile, sys
+stage, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for root, _, files in os.walk(stage):
+        for f in files:
+            p = os.path.join(root, f)
+            z.write(p, os.path.relpath(p, stage))
+' "$STAGE" "$(pwd)/$OUT"
 
 echo "built $OUT"
 unzip -l "$OUT"
