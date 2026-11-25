@@ -663,8 +663,8 @@ class FanCurveArea extends St.DrawingArea {
     _draw() {
         const cr = this.get_context();
         const [w, h] = this.get_surface_size();
-        const accent = this.get_theme_node().get_foreground_color();
         const text = textColor(this);
+        const accent = this.get_theme_node().get_foreground_color();
         const left = 4, right = w - 4, top = 8, bottom = h - 14;
         const px = t => left + (right - left) * clamp01((t - CURVE_T_MIN) / (CURVE_T_MAX - CURVE_T_MIN));
         const py = fraction => bottom - (bottom - top) * clamp01(fraction);

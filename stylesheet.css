@@ -253,11 +253,13 @@
 
 .z13-curve {
   height: 96px;
+  width: 320px;
   color: -st-accent-color;
 }
 
 .z13-light-preview {
   height: 30px;
+  width: 320px;
 }
 
 .z13-bar.tall {
