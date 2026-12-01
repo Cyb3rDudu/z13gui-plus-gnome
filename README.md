@@ -7,6 +7,8 @@ RGB lighting and battery charge limit — in one top-bar menu.
 Author: **cyb3rdudu**. UI portions derived from
 [wabibito/z13-control](https://github.com/wabibito/z13-control) v0.1.3 (Apache-2.0).
 
+![menu screenshot](docs/screenshot.png)
+
 ## ⚠️ Hard dependency: z13ctl-plus
 
 **This extension does nothing on its own.** It is purely a frontend — every
