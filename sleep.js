@@ -48,6 +48,14 @@ class SleepSettings {
         this._ids = [];
     }
 
+    dispose() {
+        this.disconnect();
+        this.power?.run_dispose();
+        this.session?.run_dispose();
+        this.power = null;
+        this.session = null;
+    }
+
     blank() {
         return this.session.get_uint('idle-delay');
     }

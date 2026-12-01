@@ -107,19 +107,21 @@ class SliderItem extends PopupMenu.PopupBaseMenuItem {
         box.add_child(bin);
         this.add_child(box);
 
-        this.slider.connect('drag-begin', () => (this._dragging = true));
-        this.slider.connect('drag-end', () => {
-            this._dragging = false;
-            this._scheduleCommit(0);
-        });
-        this.slider.connect('notify::value', () => {
-            if (this._syncing)
-                return;
-            this._valueLabel.text = this._format(this.value);
-            this.onChange?.(this.value);
-            if (!this._dragging)
-                this._scheduleCommit(COMMIT_DELAY_MS); // scroll wheel / keyboard
-        });
+        this._sliderSignalIds = [
+            this.slider.connect('drag-begin', () => (this._dragging = true)),
+            this.slider.connect('drag-end', () => {
+                this._dragging = false;
+                this._scheduleCommit(0);
+            }),
+            this.slider.connect('notify::value', () => {
+                if (this._syncing)
+                    return;
+                this._valueLabel.text = this._format(this.value);
+                this.onChange?.(this.value);
+                if (!this._dragging)
+                    this._scheduleCommit(COMMIT_DELAY_MS); // scroll wheel / keyboard
+            }),
+        ];
     }
 
     get value() {
@@ -157,6 +159,9 @@ class SliderItem extends PopupMenu.PopupBaseMenuItem {
         if (this._commitId)
             GLib.source_remove(this._commitId);
         this._commitId = 0;
+        for (const id of this._sliderSignalIds)
+            this.slider.disconnect(id);
+        this._sliderSignalIds = [];
         super.destroy();
     }
 });

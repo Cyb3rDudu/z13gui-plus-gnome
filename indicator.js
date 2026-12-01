@@ -866,7 +866,8 @@ class Z13Indicator extends PanelMenu.Button {
 
     _onDestroy() {
         this._cancellable.cancel();
-        this._sleep?.disconnect();
+        this._sleep?.dispose();
+        this._sleep = null;
         if (this._settingsId) {
             St.Settings.get().disconnect(this._settingsId);
             this._settingsId = 0;
