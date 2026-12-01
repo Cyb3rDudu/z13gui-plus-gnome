@@ -35,12 +35,27 @@ can do anything. See [Installation](#installation).
 
 ### 1. Install and enable z13ctl-plus (required!)
 
+**Arch / AUR:**
+
 ```sh
-yay -S z13ctl-plus-bin          # Arch AUR
-# or build from source: https://github.com/aic0d3r/z13ctl-plus
+yay -S z13ctl-plus-bin
 ```
 
-Enable the systemd socket + service:
+**Other distributions (from source):**
+
+```sh
+git clone https://github.com/aic0d3r/z13ctl-plus.git
+cd z13ctl-plus
+go build -o ~/.local/bin/z13ctl-plus .
+```
+
+The daemon is a single Go binary with no runtime dependencies; place it anywhere
+in `$PATH` (e.g. `~/.local/bin`). For the systemd units below, copy the shipped
+`z13ctl-plus.socket` / `z13ctl-plus.service` user units into
+`~/.config/systemd/user/` if your package did not install them, then
+`systemctl --user daemon-reload`.
+
+**Enable the systemd socket + service:**
 
 ```sh
 systemctl --user enable --now z13ctl-plus.socket z13ctl-plus.service
@@ -82,6 +97,16 @@ gnome-extensions enable z13gui-plus-gnome@cyb3rdudu.github.com
 After logging back in, the ROG logo appears in the top bar. Click it:
 telemetry values should populate within a couple of seconds. If you see an ✕
 next to the logo, the daemon is not reachable — re-check step 1.
+
+Quick daemon check without the extension:
+
+```sh
+systemctl --user status z13ctl-plus.service
+# or talk to the socket directly:
+echo '{"id":"t","cmd":"get-state"}' | socat - UNIX-CONNECT:/run/user/$(id -u)/z13ctl-plus/z13ctl-plus.sock
+```
+
+(Without `socat`: `nc -U` or any Unix-socket client works too.)
 
 ## Usage notes
 
