@@ -3,7 +3,7 @@
   "name": "Z13 Control",
   "description": "Top-bar menu for the ASUS ROG Flow Z13 via the z13ctl-plus daemon: live telemetry, power profiles, TDP, fan curves, CPU policy, undervolt, RGB lighting, battery charge limit and auto-switch. Requires the z13ctl-plus daemon (hard dependency).",
   "author": "cyb3rdudu",
-  "version": 4,
+  "version": 5,
   "version-name": "0.3.0",
   "shell-version": [
     "48",

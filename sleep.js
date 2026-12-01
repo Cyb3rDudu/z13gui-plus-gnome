@@ -16,6 +16,26 @@ const SLEEP_SOURCES = ['ac', 'battery'];
 const BLANK_CHOICES = [0, 60, 120, 300, 600, 900, 1800];
 const SLEEP_CHOICES = {ac: [0, 900, 1800, 3600, 7200], battery: [0, 600, 900, 1800, 3600]};
 const KEEP_AWAKE_FILE = GLib.build_filenamev([GLib.get_user_config_dir(), 'z13-control', 'keep-awake.json']);
+// Async file IO only: the shell process must never block on disk.
+const readJsonFile = async path => {
+    const f = Gio.File.new_for_path(path);
+    const [, bytes] = await new Promise((resolve, reject) =>
+        f.load_contents_async(null, (src, res) => {
+            try { resolve(src.load_contents_finish(res)); }
+            catch (e) { reject(e); }
+        }));
+    return JSON.parse(new TextDecoder().decode(bytes));
+};
+const writeJsonFile = async (path, obj) => {
+    const f = Gio.File.new_for_path(path);
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    await new Promise((resolve, reject) =>
+        f.replace_contents_bytes_async(bytes, null, false,
+            Gio.FileCreateFlags.REPLACE_DESTINATION, null, (src, res) => {
+                try { src.replace_contents_finish(res); resolve(); }
+                catch (e) { reject(e); }
+            }));
+};
 function sleepLabel(seconds, compact = false) {
     if (!seconds)
         return 'Never';
@@ -50,8 +70,6 @@ class SleepSettings {
 
     dispose() {
         this.disconnect();
-        this.power?.run_dispose();
-        this.session?.run_dispose();
         this.power = null;
         this.session = null;
     }
@@ -88,7 +106,7 @@ class SleepSettings {
             this.power.set_string(type, 'suspend');
     }
 
-    setKeepAwake(on) {
+    async setKeepAwake(on) {
         if (on === this.keepAwake())
             return;
         if (on) {
@@ -96,7 +114,7 @@ class SleepSettings {
             for (const src of SLEEP_SOURCES)
                 saved[`${src}_type`] = this.power.get_string(`sleep-inactive-${src}-type`);
             GLib.mkdir_with_parents(GLib.path_get_dirname(KEEP_AWAKE_FILE), 0o700);
-            GLib.file_set_contents(KEEP_AWAKE_FILE, JSON.stringify(saved));
+            try { await writeJsonFile(KEEP_AWAKE_FILE, saved); } catch (e) { log(`z13: keep-awake write failed: ${e}`); }
             for (const src of SLEEP_SOURCES)
                 this.power.set_string(`sleep-inactive-${src}-type`, 'nothing');
             this.session.set_uint('idle-delay', 0);
@@ -104,8 +122,7 @@ class SleepSettings {
         }
         let saved = {};
         try {
-            const [, bytes] = GLib.file_get_contents(KEEP_AWAKE_FILE);
-            saved = JSON.parse(new TextDecoder().decode(bytes));
+            saved = await readJsonFile(KEEP_AWAKE_FILE);
         } catch (e) {
             saved = {};
         }
