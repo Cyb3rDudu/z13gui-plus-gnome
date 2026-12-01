@@ -150,6 +150,15 @@ echo '{"id":"t","cmd":"get-state"}' | socat - UNIX-CONNECT:/run/user/$(id -u)/z1
 
 Protocol reference: [`z13ctl-plus PROTOCOL.md`](https://github.com/aic0d3r/z13ctl-plus/blob/main/PROTOCOL.md)
 
+## Disclaimer
+
+This extension is, by and large, **AI-generated code** — written by a coding
+agent, iterated on with another agent, and reviewed by a sleep-deprived human
+with a screwdriver (the fan curve says hi). It does what it should do:
+it controls the machine it was built for, on the daemon it was built against.
+Beyond that, no warranties of any kind — for a single-device hobby project,
+that is considered a feature, not a bug.
+
 ## License
 
 Apache-2.0 — see [LICENSE](LICENSE) and [ATTRIBUTION.md](ATTRIBUTION.md).
