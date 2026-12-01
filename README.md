@@ -9,6 +9,9 @@ Author: **cyb3rdudu**. UI portions derived from
 
 ![menu screenshot](docs/screenshot.png)
 
+More views: telemetry & presets ([menu detail](docs/screenshot-2.png),
+[fans & curve](docs/screenshot-3.png)).
+
 ## ⚠️ Hard dependency: z13ctl-plus
 
 **This extension does nothing on its own.** It is purely a frontend — every
